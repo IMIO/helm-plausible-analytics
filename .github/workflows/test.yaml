@@ -1,7 +1,12 @@
 ---
 name: Lint and Test Charts
 
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches:
+      - '**'  # tags run this workflow through release.yaml, before publishing
+  workflow_dispatch:
+  workflow_call:
 
 jobs:
   lint-test:
