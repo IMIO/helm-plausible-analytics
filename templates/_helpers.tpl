@@ -72,3 +72,10 @@ Define the name of the secret to use
 {{- template "plausible-analytics.fullname" . -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Plausible image, defaults to the chart appVersion
+*/}}
+{{- define "plausible-analytics.image" -}}
+{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+{{- end -}}
