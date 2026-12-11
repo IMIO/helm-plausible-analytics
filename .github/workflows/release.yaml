@@ -1,27 +1,25 @@
+---
 name: Helm Release
 
 on:
-  workflow_dispatch:
-  workflow_run:
-    workflows:
-      - Lint and Test Charts
-    types:
-      - completed
-    branches:
-      - main
+  push:
+    tags:
+      - '*'
 
 jobs:
   release:
     permissions:
       contents: write
-    runs-on: gha-runners
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Helm Release
-        uses: IMIO/gha/helm-release-notify@v4
+        uses: IMIO/gha/helm-release-notify@v8
         with:
+          HELM_VERSION: '4.2.3'
           TARGET_DIR: plausible-analytics
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
           APP_ID: ${{ secrets.APP_ID }}
           PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
-          HELM_DEPENDENCIES: bitnami,https://charts.bitnami.com/bitnami
+          SIGNER_KEY: ${{ secrets.HELM_SIGNER_KEY }}
+          SIGNER_KEY_ID: ${{ secrets.HELM_SIGNER_KEY_ID }}
+          SIGNER_KEY_PASSPHRASE: ${{ secrets.HELM_SIGNER_KEY_PASSPHRASE }}
+          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
