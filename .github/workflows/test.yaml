@@ -1,14 +1,19 @@
 ---
 name: Lint and Test Charts
 
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches:
+      - '**'  # tags run this workflow through release.yaml, before publishing
+  workflow_dispatch:
+  workflow_call:
 
 jobs:
   lint-test:
-    runs-on: gha-runners
+    runs-on: ubuntu-latest
     steps:
       - name: Lint and Test Charts
-        uses: IMIO/gha/helm-test-notify@v4
+        uses: IMIO/gha/helm-test-notify@v7
         with:
           HELM_RELEASE: plausible-analytics
           HELM_NAMESPACE: plausible-analytics

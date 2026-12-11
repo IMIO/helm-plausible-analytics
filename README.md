@@ -40,22 +40,74 @@ You will need to set the sensitive values in the values.yaml file before install
 helm install [RELEASE_NAME] imio/plausible-analytics
 ```
 
+Pre-release versions (e.g. `1.0.0-alpha`) are only installed when asked for explicitly, with `--version 1.0.0-alpha` or `--devel`.
+
 or by cloning this repository:
 
 ```bash
 git clone https://github.com/imio/helm-plausible-analytics.git
 cd helm-plausible-analytics
-helm repo add bitnami https://charts.bitnami.com/bitnami
-helm repo update
 helm dep up
 helm install plausible-analytics . -f values.yaml --namespace plausible-analytics --create-namespace
 ```
 
 ## Configuration
 
-The following table lists the configurable parameters of the plausible-analytics chart and the default values.
+The following table lists the main configurable parameters of the plausible-analytics chart and their default values.
+See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE configuration](https://github.com/plausible/community-edition/wiki/configuration) for the meaning of each environment variable.
 
-See the [values.yaml](values.yaml) file for more information.
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `baseURL` | Public URL of the instance (`BASE_URL`) | `http://plausible-analytics.local` |
+| `listenIP` | IP address Plausible listens on (`LISTEN_IP`) | `0.0.0.0` |
+| `httpPort` | Port Plausible listens on (`HTTP_PORT`), also used as the container port | `8000` |
+| `secretKeyBase` | `SECRET_KEY_BASE`. When empty, generated on install and kept on upgrade (see below) | `""` |
+| `totpVaultKey` | `TOTP_VAULT_KEY`, Base64 encoded 32 bytes (`openssl rand -base64 32`). When empty, the key already in the secret is kept, otherwise Plausible derives it from `SECRET_KEY_BASE` | `""` |
+| `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `false` |
+| `logFailedLoginAttempts` | `LOG_FAILED_LOGIN_ATTEMPTS` | `false` |
+| `databaseURL` | PostgreSQL connection string (`DATABASE_URL`) | bundled PostgreSQL |
+| `databaseCA` | CA certificate (PEM) for the PostgreSQL connection (`DATABASE_CACERTFILE`) | `null` |
+| `clickhouseDatabaseURL` | ClickHouse connection string (`CLICKHOUSE_DATABASE_URL`) | bundled ClickHouse |
+| `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
+| `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
+| `plausibleInitContainers.enabled` | Wait for PostgreSQL and ClickHouse before starting | `true` |
+| `secret.create` | Create the secret from the values above | `true` |
+| `secret.existingSecret` | Name of an existing secret to use instead (see below) | `""` |
+| `mailer.enabled` | Send transactional emails | `false` |
+| `mailer.adapter` | `Bamboo.Mua`, `Bamboo.SMTPAdapter`, `Bamboo.PostmarkAdapter`, `Bamboo.MailgunAdapter`, `Bamboo.MandrillAdapter` or `Bamboo.SendGridAdapter` | `""` |
+| `mailer.smtp.*` | SMTP settings (`SMTP_*`), used by `Bamboo.Mua` and `Bamboo.SMTPAdapter` | |
+| `image.repository` | Plausible image | `ghcr.io/plausible/community-edition` |
+| `image.tag` | Image tag, defaults to the chart `appVersion` | `""` |
+| `extraEnv` | Extra environment variables | `[]` |
+| `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
+
+### Generated keys
+
+With `secret.create: true`, the chart reads its own secret back (Helm `lookup`) to keep `SECRET_KEY_BASE` and `TOTP_VAULT_KEY` from one release to the next.
+Changing `SECRET_KEY_BASE` logs every user out and, when `TOTP_VAULT_KEY` is derived from it, makes the stored two-factor secrets unreadable.
+`lookup` needs access to the cluster: with `helm template`, `--dry-run` or Argo CD, a new `SECRET_KEY_BASE` is generated on every render, so set `secretKeyBase` (and optionally `totpVaultKey`) or use an existing secret.
+
+### Existing secret
+
+With `secret.create: false`, the secret named by `secret.existingSecret` must contain `SECRET_KEY_BASE`, `DATABASE_URL` and `CLICKHOUSE_DATABASE_URL`.
+`TOTP_VAULT_KEY` is optional. Depending on the features enabled, it must also contain `DATABASE_CA`, `SMTP_USER_PWD`, `POSTMARK_API_KEY`, `MAILGUN_API_KEY`, `MANDRILL_API_KEY`, `SENDGRID_API_KEY`, `MAXMIND_LICENSE_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+### Database migrations
+
+Database creation and migrations (`db createdb` then `db migrate`) run in the `migrate` init container, with the same environment as Plausible and without probes, so a long ClickHouse migration is not interrupted.
+The Plausible container only starts once they are done.
+
+## Upgrading
+
+### To 1.0.0
+
+- The default image is `ghcr.io/plausible/community-edition` (the `plausible/analytics` image on Docker Hub stops at v2.0.0) and `image.tag` is empty: the deployed version follows the chart `appVersion` (v3.2.2). Remove any `image.tag` or `image.repository` override, and read the [Plausible release notes](https://github.com/plausible/analytics/releases) for the versions you skip.
+- Migrations moved from the Plausible container command to the `migrate` init container.
+- `totpVaultKey` no longer has a default value. With `helm upgrade`, the `TOTP_VAULT_KEY` already stored in the chart's secret is kept. When rendering without cluster access (`helm template`, Argo CD), set `totpVaultKey` to the key used so far if users enabled two-factor authentication, otherwise their 2FA secrets can no longer be decrypted.
+- `clickhouseMaxBufferSize` is renamed `clickhouseMaxBufferSizeBytes` (`CLICKHOUSE_MAX_BUFFER_SIZE` is deprecated by Plausible). It was not applied before, nor was `clickhouseFlushIntervalMS`.
+- `listenIP` is now applied, it was read from a misspelled key.
+- `mailer.smtp.*` is now applied with `Bamboo.SMTPAdapter`, not only with `Bamboo.Mua`.
+- `extra_geolocation.geonamesSourceFile` is now applied on its own, it used to depend on `extra_geolocation.geolite2CountryDB`.
 
 ## Credits
 

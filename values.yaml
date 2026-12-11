@@ -10,8 +10,9 @@
 
 baseURL: http://plausible-analytics.local  # The hosting url of the server
 listenIP: 0.0.0.0
-secretKeyBase: ""  # is automaticly generated if left empty
-totpVaultKey: "dsxvbn3jxDd16az2QpsX5B8O+llxjQ2SJE2i5Bzx38I="  # Should be updated! (TOTP_VAULT_KEY variable must exactly 32 bytes long)
+httpPort: 8000  # Port Plausible listens on (HTTP_PORT), also used as the container port
+secretKeyBase: ""  # Generated on install and kept on upgrade if left empty. Set it when rendering without cluster access (helm template, Argo CD)
+totpVaultKey: ""  # Optional, Base64 encoded 32 bytes (openssl rand -base64 32). If left empty, the key already in the secret is kept, else Plausible derives it from secretKeyBase
 disableRegistration: false  # Restricts registration of new users.
 logFailedLoginAttempts: false  # Controls whether to log warnings about failed login attempts.
 
@@ -25,8 +26,8 @@ databaseCA: null
 
 ### The URL Connection String to clickhouse DB see -> https://clickhouse.tech/docs/en/interfaces/http/
 clickhouseDatabaseURL: "http://clickhouse:password@plausible-analytics-clickhouse:8123/plausible_events_db"
-clickhouseFlushIntervalMS: ""
-clickhouseMaxBufferSize: ""
+clickhouseFlushIntervalMS: ""  # CLICKHOUSE_FLUSH_INTERVAL_MS, Plausible default: 5000
+clickhouseMaxBufferSizeBytes: ""  # CLICKHOUSE_MAX_BUFFER_SIZE_BYTES, Plausible default: 100000
 
 ### Check that postgres and clickhouse are accesible before starting plausible
 plausibleInitContainers:
@@ -56,8 +57,8 @@ secret:
 mailer:
   enabled: false  # Enable/Disable functionality
   email: ""  # the email address of the email sender
-  adapter: ""  # "Bamboo.Mua", "Bamboo.MailgunAdapter", "Bamboo.MandrillAdapter", "Bamboo.SendGridAdapter"
-  smtp:
+  adapter: ""  # "Bamboo.Mua", "Bamboo.SMTPAdapter", "Bamboo.PostmarkAdapter", "Bamboo.MailgunAdapter", "Bamboo.MandrillAdapter", "Bamboo.SendGridAdapter"
+  smtp:  # Used by "Bamboo.Mua" and "Bamboo.SMTPAdapter"
     host: ""  # The host address of your smtp server.
     port: ""  # The port of your smtp server.
     auth: false  # If SMTP auth is enabled.
@@ -168,7 +169,7 @@ image:
   repository: ghcr.io/plausible/community-edition
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "v3.0.1"
+  tag: ""
 
 imagePullSecrets: []
 nameOverride: ""
