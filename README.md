@@ -143,17 +143,25 @@ helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespa
 
 The old ClickHouse StatefulSet (`<release>-clickhouse-shard0`) is removed by the upgrade.
 
-With persistence, the official images do not reuse the data written by the Bitnami images: export it, delete the old StatefulSets and volumes, upgrade, then restore it.
+With persistence, the official images do not reuse the data written by the Bitnami images: stop Plausible, export the data, delete the old StatefulSets and volumes, upgrade, then restore the data.
 Both releases must run the same Plausible version: upgrade to 1.0.0-alpha first if you run an older chart.
-Change the passwords below if you do not use the defaults.
+Change the passwords below if you do not use the defaults, then run it as a bash script: it stops at the first error, so nothing is deleted if an export fails.
+If it stops, fix the cause and run it again from the step that failed.
 
 ```bash
+set -euo pipefail
 NS=<namespace> R=<release>
 CH="clickhouse-client --user clickhouse --password password"
+PLAUSIBLE=app.kubernetes.io/instance=$R,app.kubernetes.io/name=plausible-analytics
 
-# 1. Export
+# 1. Stop Plausible, then export
+kubectl -n $NS scale deployment -l $PLAUSIBLE --replicas=0
+kubectl -n $NS wait --for=delete pod -l $PLAUSIBLE --timeout=5m
 kubectl -n $NS exec $R-postgresql-0 -- env PGPASSWORD=postgres pg_dump -h 127.0.0.1 -U postgres -Fc plausible_db > plausible_db.dump
-for t in $(kubectl -n $NS exec $R-clickhouse-shard0-0 -- $CH -q "SELECT name FROM system.tables WHERE database = 'plausible_events_db' AND engine LIKE '%MergeTree' AND name != 'schema_migrations'"); do
+tables=$(kubectl -n $NS exec $R-clickhouse-shard0-0 -- $CH -q "SELECT name FROM system.tables WHERE database = 'plausible_events_db' AND engine LIKE '%MergeTree' AND name != 'schema_migrations'")
+test -s plausible_db.dump
+test -n "$tables"
+for t in $tables; do
   kubectl -n $NS exec $R-clickhouse-shard0-0 -- $CH -q "SELECT * FROM plausible_events_db.$t FORMAT Native" > "$t.native"
 done
 
@@ -161,10 +169,12 @@ done
 kubectl -n $NS delete statefulset $R-postgresql $R-clickhouse-shard0
 kubectl -n $NS delete pvc data-$R-postgresql-0 data-$R-clickhouse-shard0-0
 
-# 3. Upgrade (Plausible migrations create the new schema), then stop Plausible
+# 3. Upgrade (Plausible migrations create the new schema), then stop Plausible again.
+#    Until the restore, Plausible knows no site, so it records no event.
 helm upgrade $R imio/plausible-analytics --version 1.0.0-beta -n $NS -f values.yaml \
   --set postgresql.persistence.enabled=true --set clickhouse.persistence.enabled=true --wait
-kubectl -n $NS scale deployment -l app.kubernetes.io/instance=$R,app.kubernetes.io/name=plausible-analytics --replicas=0
+kubectl -n $NS scale deployment -l $PLAUSIBLE --replicas=0
+kubectl -n $NS wait --for=delete pod -l $PLAUSIBLE --timeout=5m
 
 # 4. Restore, then start Plausible
 kubectl -n $NS exec -i $R-postgresql-0 -- pg_restore -U postgres -d plausible_db --clean --if-exists < plausible_db.dump
@@ -172,7 +182,7 @@ for f in *.native; do
   [ -s "$f" ] || continue  # empty table
   kubectl -n $NS exec -i $R-clickhouse-0 -- $CH -q "INSERT INTO plausible_events_db.${f%.native} FORMAT Native" < "$f"
 done
-kubectl -n $NS scale deployment -l app.kubernetes.io/instance=$R,app.kubernetes.io/name=plausible-analytics --replicas=1
+kubectl -n $NS scale deployment -l $PLAUSIBLE --replicas=1
 ```
 
 ## Credits
