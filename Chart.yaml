@@ -18,10 +18,13 @@ maintainers:
   - name: IMIO
     url: https://github.com/IMIO/
 dependencies:
-  - name: postgresql
+  # CloudPirates community PostgreSQL chart (official docker.io/postgres image).
+  # Aliased to "postgresql" so the parent keeps the postgresql.* values key and the
+  # generated resources stay named <release>-postgresql. Bundled DB is DEV/TEST only.
+  - name: postgres
     alias: postgresql
-    version: 16.x.x
-    repository: oci://registry-1.docker.io/bitnamicharts
+    version: 0.24.1
+    repository: oci://registry-1.docker.io/cloudpirates
     condition: postgresql.enabled
   - name: clickhouse
     alias: clickhouse
