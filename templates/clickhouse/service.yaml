@@ -1,0 +1,21 @@
+{{- if .Values.clickhouse.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "plausible-analytics.clickhouse.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.clickhouse.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8123
+      targetPort: http
+      protocol: TCP
+    - name: tcp
+      port: 9000
+      targetPort: tcp
+      protocol: TCP
+  selector:
+    {{- include "plausible-analytics.clickhouse.selectorLabels" . | nindent 4 }}
+{{- end }}

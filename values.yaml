@@ -122,33 +122,24 @@ postgresql:
 # ------------------------------------------------------------------------------
 
 clickhouse:
-  ## If true, install the Clickhouse chart
-  ## ref: https://github.com/bitnami/charts/tree/main/bitnami/clickhouse
+  ## If true, run a single-node ClickHouse (official image) with Plausible CE's configuration.
+  ## For development and testing only, use an external ClickHouse in production.
+  ## Plausible does not support a ClickHouse cluster, so there is no Keeper.
+  ## ref: https://github.com/plausible/community-edition/tree/main/clickhouse
   enabled: true
-  global:
-    security:
-      allowInsecureImages: true
   image:
-    repository: bitnamilegacy/clickhouse
+    repository: clickhouse/clickhouse-server
+    tag: "24.12.6.70-alpine"  # the version Plausible CE ships with v3.2.2
+    pullPolicy: IfNotPresent
   auth:
     username: clickhouse
     password: password
     database: plausible_events_db
-  initdbScripts:
-    db-init.sql: |
-      CREATE DATABASE IF NOT EXISTS plausible_events_db
-  initContainers: []
-  # https://github.com/plausible/analytics/discussions/1603 clickhouse cluster is not supported yet.
-  shards: 1
-  replicaCount: 1
-  zookeeper:
-    enabled: false
   persistence:
-    enabled: false
-  volumePermissions:
-    enabled: false
-    image:
-      repository: bitnamilegacy/os-shell
+    enabled: false  # emptyDir when false: data is lost when the pod is recreated
+    size: 8Gi
+    storageClass: ""
+  resources: {}
 
 ## Kubernetes ressources
 
