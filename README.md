@@ -126,9 +126,54 @@ Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `dat
 - `mailer.smtp.*` is now applied with `Bamboo.SMTPAdapter`, not only with `Bamboo.Mua`.
 - `extra_geolocation.geonamesSourceFile` is now applied on its own, it used to depend on `extra_geolocation.geolite2CountryDB`.
 - The bundled databases no longer come from Bitnami, whose images stopped receiving updates ([#33](https://github.com/IMIO/helm-plausible-analytics/issues/33)). PostgreSQL comes from the CloudPirates `postgres` chart (official image, PostgreSQL 17) and ClickHouse runs from the official image in this chart. The resource names (`<release>-postgresql`, `<release>-clickhouse`) and the `postgresql.auth.*` / `clickhouse.auth.*` keys are unchanged.
-- Data persisted by the Bitnami charts is not reused: the official images use another data directory and user. If you enabled persistence, dump PostgreSQL (`pg_dump`) and export the ClickHouse tables before upgrading, then restore them. With the default `persistence.enabled: false`, nothing changes.
+- With the bundled databases, the upgrade needs manual steps, see below.
 - The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
 - `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
+
+#### Upgrading the bundled databases
+
+Kubernetes cannot update the PostgreSQL StatefulSet in place (its selector and service name change), so `helm upgrade` fails on it.
+
+Without persistence (the default), delete it, then upgrade. The databases start empty, as after any restart of their pods. If an upgrade already failed on this StatefulSet, do the same.
+
+```bash
+kubectl -n <namespace> delete statefulset <release>-postgresql
+helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespace> -f values.yaml
+```
+
+The old ClickHouse StatefulSet (`<release>-clickhouse-shard0`) is removed by the upgrade.
+
+With persistence, the official images do not reuse the data written by the Bitnami images: export it, delete the old StatefulSets and volumes, upgrade, then restore it.
+Both releases must run the same Plausible version: upgrade to 1.0.0-alpha first if you run an older chart.
+Change the passwords below if you do not use the defaults.
+
+```bash
+NS=<namespace> R=<release>
+CH="clickhouse-client --user clickhouse --password password"
+
+# 1. Export
+kubectl -n $NS exec $R-postgresql-0 -- env PGPASSWORD=postgres pg_dump -h 127.0.0.1 -U postgres -Fc plausible_db > plausible_db.dump
+for t in $(kubectl -n $NS exec $R-clickhouse-shard0-0 -- $CH -q "SELECT name FROM system.tables WHERE database = 'plausible_events_db' AND engine LIKE '%MergeTree' AND name != 'schema_migrations'"); do
+  kubectl -n $NS exec $R-clickhouse-shard0-0 -- $CH -q "SELECT * FROM plausible_events_db.$t FORMAT Native" > "$t.native"
+done
+
+# 2. Delete the old StatefulSets and their volumes
+kubectl -n $NS delete statefulset $R-postgresql $R-clickhouse-shard0
+kubectl -n $NS delete pvc data-$R-postgresql-0 data-$R-clickhouse-shard0-0
+
+# 3. Upgrade (Plausible migrations create the new schema), then stop Plausible
+helm upgrade $R imio/plausible-analytics --version 1.0.0-beta -n $NS -f values.yaml \
+  --set postgresql.persistence.enabled=true --set clickhouse.persistence.enabled=true --wait
+kubectl -n $NS scale deployment -l app.kubernetes.io/instance=$R,app.kubernetes.io/name=plausible-analytics --replicas=0
+
+# 4. Restore, then start Plausible
+kubectl -n $NS exec -i $R-postgresql-0 -- pg_restore -U postgres -d plausible_db --clean --if-exists < plausible_db.dump
+for f in *.native; do
+  [ -s "$f" ] || continue  # empty table
+  kubectl -n $NS exec -i $R-clickhouse-0 -- $CH -q "INSERT INTO plausible_events_db.${f%.native} FORMAT Native" < "$f"
+done
+kubectl -n $NS scale deployment -l app.kubernetes.io/instance=$R,app.kubernetes.io/name=plausible-analytics --replicas=1
+```
 
 ## Credits
 
