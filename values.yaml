@@ -32,19 +32,14 @@ clickhouseMaxBufferSizeBytes: ""  # CLICKHOUSE_MAX_BUFFER_SIZE_BYTES, Plausible 
 ### Check that postgres and clickhouse are accesible before starting plausible
 plausibleInitContainers:
   enabled: true
-  curl:
-    enabled: false  # use curl method to check if clickhouse is ready. (When port 9000 is not accessible)
+  curl:  # waits for ClickHouse with curl on /ping, at the host and port of clickhouseDatabaseURL
     image:
       repository: curlimages/curl
       tag: "8.15.0"
   postgresql:
     image:
       repository: postgres
-      tag: "17.6-alpine"
-  clickhouse:
-    image:
-      repository: bitnamilegacy/clickhouse
-      tag: "24.12.4"
+      tag: "17.12-alpine"
 
 ### Specifies if the helm chart should create a secret file or use an existingSecret
 secret:
