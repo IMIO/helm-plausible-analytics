@@ -46,6 +46,13 @@ spec:
             - name: tcp
               containerPort: 9000
               protocol: TCP
+          # Up to 5 minutes to start (large data); liveness and readiness wait for it
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /ping
@@ -54,7 +61,6 @@ spec:
             httpGet:
               path: /ping
               port: http
-            initialDelaySeconds: 30
           volumeMounts:
             - name: data
               mountPath: /var/lib/clickhouse
