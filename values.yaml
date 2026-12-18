@@ -20,12 +20,14 @@ logFailedLoginAttempts: false  # Controls whether to log warnings about failed l
 ## Plausible require a Postgres and Clickhouse database
 
 ### The URL to the Postgres Database Connection String see -> https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING
-databaseURL: "postgres://postgres:postgres@plausible-analytics-postgresql:5432/plausible_db"
+### Empty: built from the bundled PostgreSQL (postgresql.auth). Set it for an external database, it is used as is.
+databaseURL: ""
 ### CA certificate for the database connection in PEM format. If not provided, the database connection will not use SSL.
 databaseCA: null
 
 ### The URL Connection String to clickhouse DB see -> https://clickhouse.tech/docs/en/interfaces/http/
-clickhouseDatabaseURL: "http://clickhouse:password@plausible-analytics-clickhouse:8123/plausible_events_db"
+### Empty: built from the bundled ClickHouse (clickhouse.auth). Set it for an external database, it is used as is.
+clickhouseDatabaseURL: ""
 clickhouseFlushIntervalMS: ""  # CLICKHOUSE_FLUSH_INTERVAL_MS, Plausible default: 5000
 clickhouseMaxBufferSizeBytes: ""  # CLICKHOUSE_MAX_BUFFER_SIZE_BYTES, Plausible default: 100000
 
