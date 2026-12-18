@@ -145,6 +145,8 @@ kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0
 helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespace> -f values.yaml
 ```
 
+If the release name contains `postgresql`, the old PostgreSQL StatefulSet and volume are named `<release>` and `data-<release>-0`.
+
 ## Credits
 
 Initially inspired by 
