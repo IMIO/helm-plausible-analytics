@@ -22,33 +22,16 @@ data:
     echo "PostgreSQL is ready."
   wait-for-clickhouse.sh: |
     #!/bin/sh
+    # <scheme>://[user:password@]host[:port][/database][?options] -> <scheme>://host[:port]/ping
     url="$CLICKHOUSE_DATABASE_URL"
+    scheme="${url%%://*}"
+    hostport="${url#*://}"
+    hostport="${hostport##*@}"
+    hostport="${hostport%%/*}"
+    hostport="${hostport%%\?*}"
 
-    info=$(echo $url | awk '{ gsub(/https?:\/\//, "", $0); print }')
-    host=$(echo $info | awk -F[/:@] '{print $3}')
-    user=$(echo $info | awk -F[/:@] '{print $1}')
-    password=$(echo $info | awk -F[/:@] '{print $2}')
-
-    until clickhouse-client \
-      --host "$host" --port 9000 \
-      --user "$user" --password "$password" \
-      --query "SELECT version()"; do
-      echo "Waiting for ClickHouse to be ready..."
-      sleep 2
-    done
-    echo "ClickHouse is ready."
-  wait-for-clickhouse-with-curl.sh: |
-    #!/bin/sh
-    url="$CLICKHOUSE_DATABASE_URL"
-
-    info=$(echo $url | awk '{ gsub(/https?:\/\//, "", $0); print }')
-    host=$(echo $info | awk -F[/:@] '{print $3}')
-
-    until curl \
-      --fail \
-      --silent \
-      --connect-timeout 5 \
-      --output /dev/null "$host"; do
+    until curl --fail --silent --show-error --connect-timeout 5 \
+      --output /dev/null "$scheme://$hostport/ping"; do
       echo "Waiting for ClickHouse to be ready..."
       sleep 2
     done

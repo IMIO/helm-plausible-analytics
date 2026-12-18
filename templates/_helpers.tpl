@@ -74,6 +74,26 @@ Define the name of the secret to use
 {{- end -}}
 
 {{/*
+Bundled ClickHouse: name kept as <release>-clickhouse for the default clickhouseDatabaseURL.
+Its own app.kubernetes.io/name so Plausible's selectors never match its pods.
+*/}}
+{{- define "plausible-analytics.clickhouse.fullname" -}}
+{{- printf "%s-clickhouse" .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "plausible-analytics.clickhouse.selectorLabels" -}}
+app.kubernetes.io/name: clickhouse
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- define "plausible-analytics.clickhouse.labels" -}}
+helm.sh/chart: {{ include "plausible-analytics.chart" . }}
+{{ include "plausible-analytics.clickhouse.selectorLabels" . }}
+app.kubernetes.io/part-of: {{ include "plausible-analytics.name" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{/*
 Plausible image, defaults to the chart appVersion
 */}}
 {{- define "plausible-analytics.image" -}}

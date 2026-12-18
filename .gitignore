@@ -12,3 +12,6 @@ Chart.lock
 .direnv/*
 *.tgz
 .pre-commit-config.yaml
+
+# Local design notes and plans, not published
+docs/

@@ -9,13 +9,13 @@ This [Helm](https://helm.sh/) chart installs `Plausible Analytics` in a [Kuberne
 ## Prerequisites
 
 > [!NOTE]
-> For production environments, it is recommended to use [CloudNativePG](https://github.com/cloudnative-pg/cloudnative-pg) for PostgreSQL and the [ClickHouse Operator](https://github.com/Altinity/clickhouse-operator) for ClickHouse instead of the dependent Helm charts included here. The bundled charts are primarily intended for testing and development purposes. Be also aware of the upcoming changes to the bitnami catalog described in this [issue](https://github.com/bitnami/containers/issues/83267).
+> The bundled PostgreSQL and ClickHouse are meant for development and testing. For production environments, it is recommended to use [CloudNativePG](https://github.com/cloudnative-pg/cloudnative-pg) for PostgreSQL and the [Altinity Kubernetes Operator for ClickHouse](https://github.com/Altinity/clickhouse-operator) for ClickHouse, and to point the chart to them (see [External databases](#external-databases)).
 
-- Kubernetes cluster 1.12+
-- Helm 3.0.0+
+- Kubernetes cluster 1.25+
+- Helm 3.8.0+
 - PV provisioner support in the underlying infrastructure (Optional)
-- Postgres DB (Optional, installed by this helm chart)
-- ClickHouse (Optional, installed by this helm chart)
+- PostgreSQL (Optional, installed by this chart with the [CloudPirates `postgres`](https://github.com/CloudPirates-io/helm-charts/tree/main/charts/postgres) chart and the official PostgreSQL 17 image)
+- ClickHouse (Optional, installed by this chart from the official `clickhouse/clickhouse-server` image, with the [Plausible CE configuration](https://github.com/plausible/community-edition/tree/main/clickhouse))
 
 ## Installation
 
@@ -40,7 +40,7 @@ You will need to set the sensitive values in the values.yaml file before install
 helm install [RELEASE_NAME] imio/plausible-analytics
 ```
 
-Pre-release versions (e.g. `1.0.0-alpha`) are only installed when asked for explicitly, with `--version 1.0.0-alpha` or `--devel`.
+Pre-release versions (e.g. `1.0.0-beta`) are only installed when asked for explicitly, with `--version 1.0.0-beta` or `--devel`.
 
 or by cloning this repository:
 
@@ -70,7 +70,14 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `clickhouseDatabaseURL` | ClickHouse connection string (`CLICKHOUSE_DATABASE_URL`) | bundled ClickHouse |
 | `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
 | `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
-| `plausibleInitContainers.enabled` | Wait for PostgreSQL and ClickHouse before starting | `true` |
+| `plausibleInitContainers.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
+| `postgresql.enabled` | Install the bundled PostgreSQL (development and testing) | `true` |
+| `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database, must match `databaseURL` | `postgres` / `postgres` / `plausible_db` |
+| `postgresql.persistence.enabled` | Keep the bundled PostgreSQL data in a PVC | `false` |
+| `clickhouse.enabled` | Install the bundled ClickHouse (development and testing) | `true` |
+| `clickhouse.auth.username` / `.password` / `.database` | Bundled ClickHouse user and database, must match `clickhouseDatabaseURL` | `clickhouse` / `password` / `plausible_events_db` |
+| `clickhouse.image.tag` | Bundled ClickHouse version | `24.12.6.70-alpine` |
+| `clickhouse.persistence.enabled` | Keep the bundled ClickHouse data in a PVC (`clickhouse.persistence.size`, `clickhouse.persistence.storageClass`) | `false` |
 | `secret.create` | Create the secret from the values above | `true` |
 | `secret.existingSecret` | Name of an existing secret to use instead (see below) | `""` |
 | `mailer.enabled` | Send transactional emails | `false` |
@@ -97,6 +104,16 @@ With `secret.create: false`, the secret named by `secret.existingSecret` must co
 Database creation and migrations (`db createdb` then `db migrate`) run in the `migrate` init container, with the same environment as Plausible and without probes, so a long ClickHouse migration is not interrupted.
 The Plausible container only starts once they are done.
 
+### Bundled databases
+
+The bundled PostgreSQL and ClickHouse keep no data by default (`postgresql.persistence.enabled` and `clickhouse.persistence.enabled` are `false`): their data is lost when their pods are recreated.
+
+`databaseURL` and `clickhouseDatabaseURL` are not derived from the bundled databases. Their defaults match the release name `plausible-analytics` and the default credentials: with another release name or other credentials, update them (hosts `<release>-postgresql:5432` and `<release>-clickhouse:8123`).
+
+### External databases
+
+Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases.
+
 ## Upgrading
 
 ### To 1.0.0
@@ -108,6 +125,27 @@ The Plausible container only starts once they are done.
 - `listenIP` is now applied, it was read from a misspelled key.
 - `mailer.smtp.*` is now applied with `Bamboo.SMTPAdapter`, not only with `Bamboo.Mua`.
 - `extra_geolocation.geonamesSourceFile` is now applied on its own, it used to depend on `extra_geolocation.geolite2CountryDB`.
+- The bundled databases no longer come from Bitnami, whose images stopped receiving updates ([#33](https://github.com/IMIO/helm-plausible-analytics/issues/33)). PostgreSQL comes from the CloudPirates `postgres` chart (official image, PostgreSQL 17) and ClickHouse runs from the official image in this chart. The resource names (`<release>-postgresql`, `<release>-clickhouse`) and the `postgresql.auth.*` / `clickhouse.auth.*` keys are unchanged.
+- With the bundled databases, the upgrade needs manual steps, see below.
+- The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
+- `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
+
+#### Upgrading the bundled databases
+
+The bundled databases are for testing and development: their data is not migrated.
+
+Kubernetes cannot update the PostgreSQL StatefulSet in place (its selector and service name change), so `helm upgrade` fails on it. Delete the old StatefulSets before upgrading, also if an upgrade already failed. The databases start empty, as after any restart of their pods without persistence.
+
+If you enabled persistence, also delete the old volumes: their data is lost. To keep it, export it yourself before upgrading.
+
+```bash
+kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresql <release>-clickhouse-shard0
+# Only if persistence was enabled:
+kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
+helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespace> -f values.yaml
+```
+
+If the release name contains `postgresql`, the old PostgreSQL StatefulSet and volume are named `<release>` and `data-<release>-0`.
 
 ## Credits
 
