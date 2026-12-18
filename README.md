@@ -139,9 +139,9 @@ Kubernetes cannot update the PostgreSQL StatefulSet in place (its selector and s
 If you enabled persistence, also delete the old volumes: their data is lost. To keep it, export it yourself before upgrading.
 
 ```bash
-kubectl -n <namespace> delete statefulset <release>-postgresql <release>-clickhouse-shard0
+kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresql <release>-clickhouse-shard0
 # Only if persistence was enabled:
-kubectl -n <namespace> delete pvc data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
+kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
 helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespace> -f values.yaml
 ```
 
