@@ -60,14 +60,14 @@
         "integer",
         "string"
       ],
-      "pattern": "^[0-9]*$"
+      "pattern": "^(0|[1-9][0-9]*)?$"
     },
     "clickhouseMaxBufferSizeBytes": {
       "type": [
         "integer",
         "string"
       ],
-      "pattern": "^[0-9]*$"
+      "pattern": "^(0|[1-9][0-9]*)?$"
     },
     "waitForDatabases": {
       "type": "object",
@@ -160,7 +160,7 @@
                 "integer",
                 "string"
               ],
-              "pattern": "^[0-9]*$"
+              "pattern": "^(0|[1-9][0-9]*)?$"
             },
             "auth": {
               "type": "boolean"
@@ -179,7 +179,7 @@
                 "integer",
                 "string"
               ],
-              "pattern": "^[0-9]*$"
+              "pattern": "^(0|[1-9][0-9]*)?$"
             }
           }
         },
