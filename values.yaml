@@ -162,19 +162,24 @@ serviceAccount:
   # The name of the service account to use.
   # If not set and create is true, a name is generated using the fullname template
   name: ""
+  # Plausible does not use the Kubernetes API
+  automountServiceAccountToken: false
 
 podAnnotations: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# The image's plausible user. Applies to every container of the Plausible pod.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# Every container of the Plausible pod, init containers included
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 service:
   type: ClusterIP
@@ -209,15 +214,16 @@ resources: {}
 
 livenessProbe:
   httpGet:
-    path: /
+    path: /api/system/health/live
     port: http
   initialDelaySeconds: 30
 
+# Ready once PostgreSQL, ClickHouse and Plausible's caches are
 readinessProbe:
   httpGet:
-    path: /
+    path: /api/system/health/ready
     port: http
-  initialDelaySeconds: 30
+  initialDelaySeconds: 5
 
 nodeSelector: {}
 

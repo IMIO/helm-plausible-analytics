@@ -27,6 +27,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "plausible-analytics.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       volumes:
@@ -51,6 +52,8 @@ spec:
         - name: wait-for-postgres
           image: "{{ .Values.waitForDatabases.postgresql.image.repository }}:{{ .Values.waitForDatabases.postgresql.image.tag | default "latest" }}"
           command: ['sh', '/scripts/wait-for-postgres.sh']
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -68,6 +71,8 @@ spec:
         - name: wait-for-clickhouse
           image: "{{ .Values.waitForDatabases.clickhouse.image.repository }}:{{ .Values.waitForDatabases.clickhouse.image.tag | default "latest" }}"
           command: ['sh', '/scripts/wait-for-clickhouse.sh']
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           env:
             - name: CLICKHOUSE_DATABASE_URL
               valueFrom:
