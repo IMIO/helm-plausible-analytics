@@ -9,6 +9,10 @@
       "description": "Helm global values, shared with the subcharts.",
       "type": "object"
     },
+    "enabled": {
+      "description": "Set by a parent chart's dependency condition (condition: <name>.enabled), not read by this chart.",
+      "type": "boolean"
+    },
     "baseURL": {
       "type": "string"
     },
@@ -266,6 +270,10 @@
     },
     "postgresql": {
       "description": "Bundled CloudPirates postgres subchart, checked by its own schema.",
+      "type": "object"
+    },
+    "postgres": {
+      "description": "Added by Helm 3 under the subchart's original name when this chart is a dependency, not read by this chart.",
       "type": "object"
     },
     "clickhouse": {

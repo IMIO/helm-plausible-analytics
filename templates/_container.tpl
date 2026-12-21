@@ -47,11 +47,11 @@ main Plausible container: both load the same runtime configuration.
       name: {{ include "plausible-analytics.secretName" . }}
 {{- if .Values.clickhouseFlushIntervalMS }}
 - name: CLICKHOUSE_FLUSH_INTERVAL_MS
-  value: {{ .Values.clickhouseFlushIntervalMS | toString | quote }}
+  value: {{ .Values.clickhouseFlushIntervalMS | int64 | toString | quote }}
 {{- end }}
 {{- if .Values.clickhouseMaxBufferSizeBytes }}
 - name: CLICKHOUSE_MAX_BUFFER_SIZE_BYTES
-  value: {{ .Values.clickhouseMaxBufferSizeBytes | toString | quote }}
+  value: {{ .Values.clickhouseMaxBufferSizeBytes | int64 | toString | quote }}
 {{- end }}
 {{- if .Values.mailer.enabled }}
 {{- if .Values.mailer.email }}

@@ -127,6 +127,7 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 ### To 1.0.0
 
 - Values are checked against `values.schema.json`: an unknown key fails the install with its name. Remove the keys renamed or removed below. Keys under `postgresql` are checked by the subchart, which accepts unknown keys: remove `postgresql.primary` and the other Bitnami keys yourself.
+- Do not upgrade with `--reuse-values`: Helm then keeps the previous chart's defaults, and the schema refuses their removed keys (`autoscaling`, `extra_geolocation`, …) even if you never set them. Pass your values file instead, or use `--reset-then-reuse-values` (Helm 3.14 and later).
 - The default image is `ghcr.io/plausible/community-edition` (the `plausible/analytics` image on Docker Hub stops at v2.0.0) and `image.tag` is empty: the deployed version follows the chart `appVersion` (v3.2.2). Remove any `image.tag` or `image.repository` override, and read the [Plausible release notes](https://github.com/plausible/analytics/releases) for the versions you skip.
 - Migrations moved from the Plausible container command to the `migrate` init container.
 - `totpVaultKey` no longer has a default value. With `helm upgrade`, the `TOTP_VAULT_KEY` already stored in the chart's secret is kept. When rendering without cluster access (`helm template`, Argo CD), set `totpVaultKey` to the key used so far if users enabled two-factor authentication, otherwise their 2FA secrets can no longer be decrypted.
