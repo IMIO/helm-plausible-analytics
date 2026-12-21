@@ -8,7 +8,8 @@ metadata:
     {{- merge (dict "app.kubernetes.io/name" (printf "%s-test" (include "plausible-analytics.name" .))) (include "plausible-analytics.labels" . | fromYaml) | toYaml | nindent 4 }}
   annotations:
     "helm.sh/hook": test
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    # Not hook-succeeded: Helm 3 would delete the pod before helm test --logs reads it
+    "helm.sh/hook-delete-policy": before-hook-creation
 spec:
   automountServiceAccountToken: false
   securityContext:
