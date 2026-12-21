@@ -83,6 +83,10 @@
             "image": {
               "type": "object",
               "additionalProperties": false,
+              "required": [
+                "repository",
+                "tag"
+              ],
               "properties": {
                 "repository": {
                   "type": "string"
@@ -110,6 +114,10 @@
             "image": {
               "type": "object",
               "additionalProperties": false,
+              "required": [
+                "repository",
+                "tag"
+              ],
               "properties": {
                 "repository": {
                   "type": "string"
