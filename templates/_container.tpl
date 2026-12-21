@@ -25,8 +25,10 @@ main Plausible container: both load the same runtime configuration.
       key: TOTP_VAULT_KEY
       name: {{ include "plausible-analytics.secretName" . }}
       optional: true
+{{- if not (kindIs "invalid" .Values.disableRegistration) }}{{/* null: Plausible's own default */}}
 - name: DISABLE_REGISTRATION
   value: {{ .Values.disableRegistration | toString | quote }}
+{{- end }}
 {{- if .Values.logFailedLoginAttempts }}
 - name: LOG_FAILED_LOGIN_ATTEMPTS
   value: {{ .Values.logFailedLoginAttempts | toString | quote }}
