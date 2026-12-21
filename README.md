@@ -71,7 +71,7 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
 | `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
 | `waitForDatabases.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
-| `waitForDatabases.postgresql.image` / `waitForDatabases.clickhouse.image` | Images of the two wait containers (`repository`, `tag`, `pullPolicy`) | `postgres:17.12-alpine` / `curlimages/curl:8.15.0` |
+| `waitForDatabases.postgresql.image` / `waitForDatabases.clickhouse.image` | Images of the two wait containers (`repository`, `tag`, `pullPolicy`); the curl image also runs `helm test` | `postgres:17.12-alpine` / `curlimages/curl:8.15.0` |
 | `waitForDatabases.resources` | Resources of the two wait containers | `{}` |
 | `postgresql.enabled` | Install the bundled PostgreSQL (development and testing) | `true` |
 | `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database | `postgres` / `postgres` / `plausible_db` |
