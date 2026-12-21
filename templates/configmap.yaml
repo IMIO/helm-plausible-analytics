@@ -7,15 +7,17 @@ metadata:
 data:
   wait-for-postgres.sh: |
     #!/bin/sh
+    # <scheme>://[user[:password]@]host[:port][/database][?options] -> host, port (default 5432)
     url="$DATABASE_URL"
+    hostport="${url#*://}"
+    hostport="${hostport##*@}"
+    hostport="${hostport%%/*}"
+    hostport="${hostport%%\?*}"
+    host="${hostport%%:*}"
+    port="${hostport#*:}"
+    [ "$port" = "$hostport" ] && port=5432
 
-    info=$(echo $url | awk '{ gsub(/postgres:\/\//, "", $0); print }')
-    host=$(echo $info | awk -F[@:/] '{print $3}')
-    port=$(echo $info | awk -F[@:/] '{print $4}')
-    user=$(echo $info | awk -F[@:/] '{print $1}')
-    db=$(echo $info | awk -F[@:/] '{print $5}')
-
-    until pg_isready -h "$host" -p "$port" -U "$user" -d "$db"; do
+    until pg_isready -h "$host" -p "$port"; do
       echo "Waiting for PostgreSQL to be ready..."
       sleep 2
     done
