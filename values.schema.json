@@ -484,6 +484,9 @@
         ]
       },
       "then": {
+        "required": [
+          "hosts"
+        ],
         "properties": {
           "hosts": {
             "minItems": 1
