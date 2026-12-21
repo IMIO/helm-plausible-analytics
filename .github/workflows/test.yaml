@@ -15,6 +15,7 @@ jobs:
       - name: Lint and Test Charts
         uses: IMIO/gha/helm-test-notify@v7
         with:
+          HELM_VERSION: 'v4.2.3'  # same as the release
           HELM_RELEASE: plausible-analytics
           HELM_NAMESPACE: plausible-analytics
           MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
