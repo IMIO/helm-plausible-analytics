@@ -26,13 +26,19 @@ helm repo add imio https://imio.github.io/helm-charts
 helm repo update
 ```
 
+### Verify the chart signature
+
+Releases are signed since `1.0.0-alpha`: a provenance file (`.prov`) is published next to each chart. See [IMIO/helm-charts — Verify chart signatures](https://github.com/IMIO/helm-charts#verify-chart-signatures) for the key and the commands.
+
 ### Configure the chart
 
 The following items can be set via `--set` flag during installation or configured by editing the `values.yaml` directly (need to download the chart first).
 
 Feel free to modify the options in the [values.yaml file](values.yaml) before installation.
 
-You will need to set the sensitive values in the values.yaml file before installing the chart. (Passwords and URL of the databases).
+Give values made only of digits (an image tag such as `17`, a numeric password) with `--set-string`: `--set` turns them into numbers, which the schema refuses where it expects a string.
+
+Before going to production, go through the [Production checklist](#production-checklist).
 
 ### Install the chart
 
@@ -127,6 +133,20 @@ When `databaseURL` and `clickhouseDatabaseURL` are empty, they are built from th
 Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases. They are used as is and are required when the matching bundled database is disabled.
 
 For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the server certificate is verified. `?sslmode=require` (or `?ssl=true`) in `databaseURL` encrypts the connection without verifying the certificate.
+
+## Production checklist
+
+The defaults are safe (non-root, no service account token), but production needs these settings:
+
+- [ ] **External databases**: set `postgresql.enabled: false` and `clickhouse.enabled: false`, and point `databaseURL` and `clickhouseDatabaseURL` to your databases (see [External databases](#external-databases)). The bundled ones are for development and testing.
+- [ ] **`baseURL`**: the URL users reach Plausible at. Plausible uses it in links, emails and the tracking script.
+- [ ] **`secretKeyBase` and `totpVaultKey`**: set both and keep a backup. Without them, `helm template` and Argo CD generate new keys on every render. A new `SECRET_KEY_BASE` logs everyone out, and makes the 2FA secrets unreadable when `TOTP_VAULT_KEY` is derived from it.
+- [ ] **Ingress with TLS**: `ingress.enabled`, `ingress.className`, `ingress.hosts` and `ingress.tls` (for example with cert-manager).
+- [ ] **Mailer**: `mailer.*`, for invitations, password resets and email reports.
+- [ ] **Resources**: requests and limits in `resources`.
+- [ ] **Registration**: keep `disableRegistration` at `invite_only` or `true`.
+- [ ] **Backups**: back up PostgreSQL and ClickHouse, for example with your database operator.
+- [ ] **`helm test`**: run `helm test <release>` after each install or upgrade. It checks `/api/system/health/ready`.
 
 ## Upgrading
 
