@@ -196,6 +196,19 @@ Initially inspired by
 * [https://github.com/8gears/plausible-analytics-helm-chart](https://github.com/8gears/plausible-analytics-helm-chart).
 * [Plausible Analytics Repository](https://github.com/plausible/analytics).
 
+## Local testing
+
+On a local cluster (kind, k3d, minikube), from a clone of this repository:
+
+```bash
+helm dep up
+helm upgrade --install plausible . -f test/local.yaml -n plausible --create-namespace --wait
+helm test plausible -n plausible
+kubectl -n plausible port-forward svc/plausible-plausible-analytics 8000:80
+```
+
+Then open http://localhost:8000.
+
 ## Contributing
 
 Feel free to contribute by making a [pull request](https://github.com/imio/helm-plausible-analytics/pull/new/master).

@@ -23,7 +23,15 @@
 # CI 
 .github/
 
-helmlint.sh 
+helmlint.sh
 .envrc
 .direnv/
 flake.*
+
+# Local files: design notes, agent instructions, local test values
+docs/
+.superpowers/
+.claude/
+CLAUDE.md
+test/
+.pre-commit-config.yaml

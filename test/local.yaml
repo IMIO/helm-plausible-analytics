@@ -1,0 +1,6 @@
+---
+# Values for a local test cluster (kind, k3d, minikube), see "Local testing" in the README.
+# Everything else stays at the chart defaults: bundled PostgreSQL and ClickHouse, no persistence.
+
+# Matches the port-forward of the README, so Plausible's links point to it
+baseURL: http://localhost:8000
