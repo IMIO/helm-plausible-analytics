@@ -50,10 +50,13 @@ spec:
       initContainers:
         {{- if .Values.waitForDatabases.enabled }}
         - name: wait-for-postgres
-          image: "{{ .Values.waitForDatabases.postgresql.image.repository }}:{{ .Values.waitForDatabases.postgresql.image.tag | default "latest" }}"
+          image: "{{ .Values.waitForDatabases.postgresql.image.repository }}:{{ .Values.waitForDatabases.postgresql.image.tag }}"
+          imagePullPolicy: {{ .Values.waitForDatabases.postgresql.image.pullPolicy }}
           command: ['sh', '/scripts/wait-for-postgres.sh']
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.waitForDatabases.resources | nindent 12 }}
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -69,10 +72,13 @@ spec:
               readOnly: true
             {{- end }}
         - name: wait-for-clickhouse
-          image: "{{ .Values.waitForDatabases.clickhouse.image.repository }}:{{ .Values.waitForDatabases.clickhouse.image.tag | default "latest" }}"
+          image: "{{ .Values.waitForDatabases.clickhouse.image.repository }}:{{ .Values.waitForDatabases.clickhouse.image.tag }}"
+          imagePullPolicy: {{ .Values.waitForDatabases.clickhouse.image.pullPolicy }}
           command: ['sh', '/scripts/wait-for-clickhouse.sh']
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.waitForDatabases.resources | nindent 12 }}
           env:
             - name: CLICKHOUSE_DATABASE_URL
               valueFrom:

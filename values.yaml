@@ -39,10 +39,13 @@ waitForDatabases:
     image:
       repository: postgres
       tag: "17.12-alpine"
+      pullPolicy: IfNotPresent
   clickhouse:  # curl on /ping, at the host and port of clickhouseDatabaseURL
     image:
       repository: curlimages/curl
       tag: "8.15.0"
+      pullPolicy: IfNotPresent
+  resources: {}  # both wait containers
 
 ### Specifies if the helm chart should create a secret file or use an existingSecret
 secret:
