@@ -13,7 +13,7 @@ listenIP: 0.0.0.0
 httpPort: 8000  # Port Plausible listens on (HTTP_PORT), also used as the container port
 secretKeyBase: ""  # Generated on install and kept on upgrade if left empty. Set it when rendering without cluster access (helm template, Argo CD)
 totpVaultKey: ""  # Optional, Base64 encoded 32 bytes (openssl rand -base64 32). If left empty, the key already in the secret is kept, else Plausible derives it from secretKeyBase
-disableRegistration: false  # Restricts registration of new users.
+disableRegistration: invite_only  # DISABLE_REGISTRATION: true, false or invite_only (Plausible's default)
 logFailedLoginAttempts: false  # Controls whether to log warnings about failed login attempts.
 
 ## Databases
@@ -140,6 +140,7 @@ clickhouse:
 
 ## Kubernetes ressources
 
+# Keep one replica: Plausible CE does not cluster, and each pod runs the migrations at start
 replicaCount: 1
 
 image:
@@ -215,13 +216,6 @@ readinessProbe:
     path: /
     port: http
   initialDelaySeconds: 30
-
-autoscaling:
-  enabled: false
-  minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
 
 nodeSelector: {}
 

@@ -63,7 +63,7 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `httpPort` | Port Plausible listens on (`HTTP_PORT`), also used as the container port | `8000` |
 | `secretKeyBase` | `SECRET_KEY_BASE`. When empty, generated on install and kept on upgrade (see below) | `""` |
 | `totpVaultKey` | `TOTP_VAULT_KEY`, Base64 encoded 32 bytes (`openssl rand -base64 32`). When empty, the key already in the secret is kept, otherwise Plausible derives it from `SECRET_KEY_BASE` | `""` |
-| `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `false` |
+| `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `invite_only` |
 | `logFailedLoginAttempts` | `LOG_FAILED_LOGIN_ATTEMPTS` | `false` |
 | `databaseURL` | PostgreSQL connection string (`DATABASE_URL`). Empty: built from the bundled PostgreSQL | `""` |
 | `databaseCA` | CA certificate (PEM) for the PostgreSQL connection (`DATABASE_CACERTFILE`) | `null` |
@@ -83,6 +83,7 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `mailer.enabled` | Send transactional emails | `false` |
 | `mailer.adapter` | `Bamboo.Mua`, `Bamboo.SMTPAdapter`, `Bamboo.PostmarkAdapter`, `Bamboo.MailgunAdapter`, `Bamboo.MandrillAdapter` or `Bamboo.SendGridAdapter` | `""` |
 | `mailer.smtp.*` | SMTP settings (`SMTP_*`), used by `Bamboo.Mua` and `Bamboo.SMTPAdapter` | |
+| `replicaCount` | Number of Plausible pods. Keep `1`: Plausible CE does not cluster | `1` |
 | `image.repository` | Plausible image | `ghcr.io/plausible/community-edition` |
 | `image.tag` | Image tag, defaults to the chart `appVersion` | `""` |
 | `extraEnv` | Extra environment variables | `[]` |
@@ -131,6 +132,8 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 - With the bundled databases, the upgrade needs manual steps, see below.
 - The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
 - `databaseURL` and `clickhouseDatabaseURL` are empty by default and built from the bundled databases, whatever the release name. Remove them from your values unless they point to an external database.
+- `disableRegistration` defaults to `invite_only` and is always sent. `false` used to be ignored (Plausible then applied `invite_only`): if you set `disableRegistration: false`, registration is now open to anyone.
+- The HPA and `autoscaling` are removed: Plausible CE runs as a single replica.
 - `plausibleInitContainers` is renamed `waitForDatabases`, and its `curl` key `clickhouse`. `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
 
 #### Upgrading the bundled databases

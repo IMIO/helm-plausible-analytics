@@ -6,9 +6,7 @@ metadata:
   labels:
     {{- include "plausible-analytics.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
-  {{- end }}
   selector:
     matchLabels:
       {{- include "plausible-analytics.selectorLabels" . | nindent 6 }}
