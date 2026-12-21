@@ -1,0 +1,536 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "IMIO Plausible Analytics Helm chart values",
+  "description": "Strict schema: an unknown key is refused, so renamed or removed keys fail the install instead of being ignored. postgresql is left to the subchart; Kubernetes blocks (resources, probes, security contexts, affinity, extra*) are not checked.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {
+      "description": "Helm global values, shared with the subcharts.",
+      "type": "object"
+    },
+    "baseURL": {
+      "type": "string"
+    },
+    "listenIP": {
+      "type": "string"
+    },
+    "httpPort": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "secretKeyBase": {
+      "type": "string"
+    },
+    "totpVaultKey": {
+      "type": "string"
+    },
+    "disableRegistration": {
+      "description": "DISABLE_REGISTRATION: true, false or invite_only.",
+      "enum": [
+        true,
+        false,
+        "true",
+        "false",
+        "invite_only"
+      ]
+    },
+    "logFailedLoginAttempts": {
+      "type": "boolean"
+    },
+    "databaseURL": {
+      "type": "string"
+    },
+    "databaseCA": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "clickhouseDatabaseURL": {
+      "type": "string"
+    },
+    "clickhouseFlushIntervalMS": {
+      "type": [
+        "integer",
+        "string"
+      ],
+      "pattern": "^[0-9]*$"
+    },
+    "clickhouseMaxBufferSizeBytes": {
+      "type": [
+        "integer",
+        "string"
+      ],
+      "pattern": "^[0-9]*$"
+    },
+    "waitForDatabases": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "postgresql": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "clickhouse": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "existingSecret": {
+          "type": "string"
+        }
+      }
+    },
+    "mailer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "email": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string",
+          "enum": [
+            "",
+            "Bamboo.Mua",
+            "Bamboo.SMTPAdapter",
+            "Bamboo.PostmarkAdapter",
+            "Bamboo.MailgunAdapter",
+            "Bamboo.MandrillAdapter",
+            "Bamboo.SendGridAdapter"
+          ]
+        },
+        "smtp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "type": "string"
+            },
+            "port": {
+              "type": [
+                "integer",
+                "string"
+              ],
+              "pattern": "^[0-9]*$"
+            },
+            "auth": {
+              "type": "boolean"
+            },
+            "username": {
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            },
+            "ssl": {
+              "type": "boolean"
+            },
+            "retries": {
+              "type": [
+                "integer",
+                "string"
+              ],
+              "pattern": "^[0-9]*$"
+            }
+          }
+        },
+        "mailgun": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiKey": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "baseURI": {
+              "type": "string"
+            }
+          }
+        },
+        "postmarkApiKey": {
+          "type": "string"
+        },
+        "mandrillApiKey": {
+          "type": "string"
+        },
+        "sendgridApiKey": {
+          "type": "string"
+        }
+      }
+    },
+    "geolocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "maxmind": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "licenseKey": {
+              "type": "string"
+            },
+            "edition": {
+              "type": "string"
+            }
+          }
+        },
+        "geolite2CountryDB": {
+          "type": "string"
+        },
+        "geonamesSourceFile": {
+          "type": "string"
+        }
+      }
+    },
+    "google": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "clientID": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "clientSecret": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "labels": {
+      "description": "Extra labels on every resource and pod of the chart. Not the selector labels.",
+      "type": "object",
+      "properties": {
+        "app.kubernetes.io/name": false,
+        "app.kubernetes.io/instance": false
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "postgresql": {
+      "description": "Bundled CloudPirates postgres subchart, checked by its own schema.",
+      "type": "object"
+    },
+    "clickhouse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": [
+                "Always",
+                "IfNotPresent",
+                "Never"
+              ]
+            }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "username": {
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            },
+            "database": {
+              "type": "string"
+            }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "size": {
+              "type": "string"
+            },
+            "storageClass": {
+              "type": "string"
+            }
+          }
+        },
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
+    "replicaCount": {
+      "description": "Keep 1: Plausible CE does not cluster.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "tag": {
+          "type": "string"
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "nameOverride": {
+      "type": "string"
+    },
+    "fullnameOverride": {
+      "type": "string"
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "podAnnotations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "podSecurityContext": {
+      "type": "object"
+    },
+    "securityContext": {
+      "type": "object"
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "className": {
+          "type": "string"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "pathType": {
+                      "type": "string",
+                      "enum": [
+                        "Exact",
+                        "Prefix",
+                        "ImplementationSpecific"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "pathType"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "host",
+              "paths"
+            ]
+          }
+        },
+        "tls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "secretName": {
+                "type": "string"
+              },
+              "hosts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object"
+    },
+    "livenessProbe": {
+      "type": "object"
+    },
+    "readinessProbe": {
+      "type": "object"
+    },
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tolerations": {
+      "type": "array"
+    },
+    "affinity": {
+      "type": "object"
+    },
+    "extraEnv": {
+      "type": "array"
+    },
+    "extraVolumes": {
+      "type": "array"
+    },
+    "extraVolumeMounts": {
+      "type": "array"
+    }
+  }
+}

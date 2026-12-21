@@ -22,7 +22,8 @@ logFailedLoginAttempts: false  # Controls whether to log warnings about failed l
 ### The URL to the Postgres Database Connection String see -> https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING
 ### Empty: built from the bundled PostgreSQL (postgresql.auth). Set it for an external database, it is used as is.
 databaseURL: ""
-### CA certificate for the database connection in PEM format. If not provided, the database connection will not use SSL.
+### CA certificate (PEM) for TLS to PostgreSQL: Plausible verifies the server certificate.
+### Without it, TLS is used only if databaseURL asks for it (?sslmode=require or ?ssl=true), without verification.
 databaseCA: null
 
 ### The URL Connection String to clickhouse DB see -> https://clickhouse.tech/docs/en/interfaces/http/

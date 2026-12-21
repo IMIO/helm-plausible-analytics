@@ -126,6 +126,7 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 
 ### To 1.0.0
 
+- Values are checked against `values.schema.json`: an unknown key fails the install with its name. Remove the keys renamed or removed below. Keys under `postgresql` are checked by the subchart, which accepts unknown keys: remove `postgresql.primary` and the other Bitnami keys yourself.
 - The default image is `ghcr.io/plausible/community-edition` (the `plausible/analytics` image on Docker Hub stops at v2.0.0) and `image.tag` is empty: the deployed version follows the chart `appVersion` (v3.2.2). Remove any `image.tag` or `image.repository` override, and read the [Plausible release notes](https://github.com/plausible/analytics/releases) for the versions you skip.
 - Migrations moved from the Plausible container command to the `migrate` init container.
 - `totpVaultKey` no longer has a default value. With `helm upgrade`, the `TOTP_VAULT_KEY` already stored in the chart's secret is kept. When rendering without cluster access (`helm template`, Argo CD), set `totpVaultKey` to the key used so far if users enabled two-factor authentication, otherwise their 2FA secrets can no longer be decrypted.
@@ -136,6 +137,7 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 - The bundled databases no longer come from Bitnami, whose images stopped receiving updates ([#33](https://github.com/IMIO/helm-plausible-analytics/issues/33)). PostgreSQL comes from the CloudPirates `postgres` chart (official image, PostgreSQL 17) and ClickHouse runs from the official image in this chart. The resource names (`<release>-postgresql`, `<release>-clickhouse`) and the `postgresql.auth.*` / `clickhouse.auth.*` keys are unchanged.
 - With the bundled databases, the upgrade needs manual steps, see below.
 - The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
+- `secret.create: false` without `secret.existingSecret` now fails at render time. When `secret.existingSecret` is set, the chart no longer renders its own Secret, whatever `secret.create`.
 - `databaseURL` and `clickhouseDatabaseURL` are empty by default and built from the bundled databases, whatever the release name. Remove them from your values unless they point to an external database.
 - `disableRegistration` defaults to `invite_only` and is always sent. `false` used to be ignored (Plausible then applied `invite_only`): if you set `disableRegistration: false`, registration is now open to anyone.
 - The HPA and `autoscaling` are removed: Plausible CE runs as a single replica.
