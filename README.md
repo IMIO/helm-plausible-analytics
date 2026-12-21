@@ -205,7 +205,7 @@ kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresq
 kubectl -n <namespace> delete service --ignore-not-found <release>-clickhouse
 # Only if persistence was enabled:
 kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
-helm upgrade <release> imio/plausible-analytics --version 1.0.0-gamma -n <namespace> -f values.yaml
+helm upgrade <release> imio/plausible-analytics --version 1.0.0 -n <namespace> -f values.yaml
 ```
 
 If the release name contains `postgresql`, the old PostgreSQL StatefulSet and volume are named `<release>` and `data-<release>-0`.
