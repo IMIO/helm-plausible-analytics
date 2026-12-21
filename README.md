@@ -140,7 +140,7 @@ The defaults are safe (non-root, no service account token), but production needs
 
 - [ ] **External databases**: set `postgresql.enabled: false` and `clickhouse.enabled: false`, and point `databaseURL` and `clickhouseDatabaseURL` to your databases (see [External databases](#external-databases)). The bundled ones are for development and testing.
 - [ ] **`baseURL`**: the URL users reach Plausible at. Plausible uses it in links, emails and the tracking script.
-- [ ] **`secretKeyBase` and `totpVaultKey`**: set both and keep a backup. Without them, `helm template` and Argo CD generate new keys on every render. A new `SECRET_KEY_BASE` logs everyone out, and makes the 2FA secrets unreadable when `TOTP_VAULT_KEY` is derived from it.
+- [ ] **`secretKeyBase` and `totpVaultKey`**: set them and keep a backup. Without them, `helm template` and Argo CD generate a new `SECRET_KEY_BASE` on every render: it logs everyone out, and makes the 2FA secrets unreadable when `TOTP_VAULT_KEY` is derived from it. On a running install, copy the current values from the chart's Secret: a different `TOTP_VAULT_KEY` also makes the stored 2FA secrets unreadable. If the Secret has no `TOTP_VAULT_KEY`, leave `totpVaultKey` empty: Plausible derives it from `SECRET_KEY_BASE`.
 - [ ] **Ingress with TLS**: `ingress.enabled`, `ingress.className`, `ingress.hosts` and `ingress.tls` (for example with cert-manager).
 - [ ] **Mailer**: `mailer.*`, for invitations, password resets and email reports.
 - [ ] **Resources**: requests and limits in `resources`.
