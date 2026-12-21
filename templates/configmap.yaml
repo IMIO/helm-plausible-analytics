@@ -1,3 +1,4 @@
+{{- if .Values.waitForDatabases.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -16,7 +17,8 @@ data:
     port="${hostport#*:}"
     [ "$port" = "$hostport" ] && port=5432
 
-    until pg_isready -h "$host" -p "$port"; do
+    # -U: libpq needs a user name, and the image has none for the pod's UID. pg_isready does not log in.
+    until pg_isready -h "$host" -p "$port" -U postgres; do
       echo "Waiting for PostgreSQL to be ready..."
       sleep 2
     done
@@ -36,3 +38,4 @@ data:
       sleep 2
     done
     echo "ClickHouse is ready."
+{{- end }}

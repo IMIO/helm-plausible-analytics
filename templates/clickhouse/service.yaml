@@ -6,7 +6,8 @@ metadata:
   labels:
     {{- include "plausible-analytics.clickhouse.labels" . | nindent 4 }}
 spec:
-  type: ClusterIP
+  # Headless: the StatefulSet's service, resolving to its pod
+  clusterIP: None
   ports:
     - name: http
       port: 8123

@@ -71,6 +71,8 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
 | `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
 | `waitForDatabases.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
+| `waitForDatabases.postgresql.image` / `waitForDatabases.clickhouse.image` | Images of the two wait containers (`repository`, `tag`, `pullPolicy`) | `postgres:17.12-alpine` / `curlimages/curl:8.15.0` |
+| `waitForDatabases.resources` | Resources of the two wait containers | `{}` |
 | `postgresql.enabled` | Install the bundled PostgreSQL (development and testing) | `true` |
 | `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database | `postgres` / `postgres` / `plausible_db` |
 | `postgresql.persistence.enabled` | Keep the bundled PostgreSQL data in a PVC | `false` |
@@ -91,6 +93,9 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `ingress.hosts` | Hosts and their paths: `- host: …` with `paths: [{path: /, pathType: Prefix}]` (helm-odoo format) | `plausible-analytics.local`, `/` |
 | `ingress.tls` | TLS secrets and their hosts | `[]` |
 | `labels` | Extra labels on every resource and pod of the chart. For the bundled PostgreSQL, use `postgresql.commonLabels` | `{}` |
+| `livenessProbe` / `readinessProbe` | Probes on Plausible's `/api/system/health/live` and `/api/system/health/ready` (PostgreSQL, ClickHouse and caches) | see `values.yaml` |
+| `podSecurityContext` / `securityContext` | Pod and container security contexts of the Plausible pod: UID 999, non-root, seccomp `RuntimeDefault`, no privilege escalation, every capability dropped | see `values.yaml` |
+| `serviceAccount.automountServiceAccountToken` | Mount the service account token in the Plausible pod | `false` |
 | `extraEnv` | Extra environment variables | `[]` |
 | `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
 
@@ -109,6 +114,7 @@ With `secret.create: false`, the secret named by `secret.existingSecret` must co
 
 Database creation and migrations (`db createdb` then `db migrate`) run in the `migrate` init container, with the same environment as Plausible and without probes, so a long ClickHouse migration is not interrupted.
 The Plausible container only starts once they are done.
+During an upgrade, the new pod runs the migrations while the old pod keeps serving; the new pod receives traffic once `/api/system/health/ready` passes.
 
 ### Bundled databases
 
@@ -159,6 +165,8 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
             pathType: Prefix
   ```
 
+- The Plausible pod runs as the image's user (UID 999), non-root, with every capability dropped and seccomp `RuntimeDefault`, and no longer mounts the service account token (`serviceAccount.automountServiceAccountToken`).
+- Probes use Plausible's health endpoints: `/api/system/health/live` and `/api/system/health/ready` (PostgreSQL, ClickHouse and caches).
 - `labels` now applies to every resource and pod of the chart, it used to reach the Ingress only. For the bundled PostgreSQL, use `postgresql.commonLabels`.
 - `plausibleInitContainers` is renamed `waitForDatabases`, and its `curl` key `clickhouse`. `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
 
@@ -170,8 +178,11 @@ Kubernetes cannot update the PostgreSQL StatefulSet in place (its selector and s
 
 If you enabled persistence, also delete the old volumes: their data is lost. To keep it, export it yourself before upgrading.
 
+The ClickHouse Service is now headless, and Kubernetes cannot change that in place either: delete it too.
+
 ```bash
 kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresql <release>-clickhouse-shard0
+kubectl -n <namespace> delete service --ignore-not-found <release>-clickhouse
 # Only if persistence was enabled:
 kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
 helm upgrade <release> imio/plausible-analytics --version 1.0.0-gamma -n <namespace> -f values.yaml

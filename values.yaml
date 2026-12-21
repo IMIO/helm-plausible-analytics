@@ -39,10 +39,13 @@ waitForDatabases:
     image:
       repository: postgres
       tag: "17.12-alpine"
+      pullPolicy: IfNotPresent
   clickhouse:  # curl on /ping, at the host and port of clickhouseDatabaseURL
     image:
       repository: curlimages/curl
       tag: "8.15.0"
+      pullPolicy: IfNotPresent
+  resources: {}  # both wait containers
 
 ### Specifies if the helm chart should create a secret file or use an existingSecret
 secret:
@@ -162,19 +165,24 @@ serviceAccount:
   # The name of the service account to use.
   # If not set and create is true, a name is generated using the fullname template
   name: ""
+  # Plausible does not use the Kubernetes API
+  automountServiceAccountToken: false
 
 podAnnotations: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# The image's plausible user. Applies to every container of the Plausible pod.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# Every container of the Plausible pod, init containers included
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 service:
   type: ClusterIP
@@ -209,15 +217,18 @@ resources: {}
 
 livenessProbe:
   httpGet:
-    path: /
+    path: /api/system/health/live
     port: http
   initialDelaySeconds: 30
 
+# Ready once PostgreSQL, ClickHouse and Plausible's caches are
 readinessProbe:
   httpGet:
-    path: /
+    path: /api/system/health/ready
     port: http
-  initialDelaySeconds: 30
+  initialDelaySeconds: 5
+  # It queries both databases: a slow query must not take the pod out of the Service
+  timeoutSeconds: 5
 
 nodeSelector: {}
 

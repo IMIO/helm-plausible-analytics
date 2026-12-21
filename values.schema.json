@@ -83,12 +83,25 @@
             "image": {
               "type": "object",
               "additionalProperties": false,
+              "required": [
+                "repository",
+                "tag"
+              ],
               "properties": {
                 "repository": {
                   "type": "string"
                 },
                 "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pullPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "Always",
+                    "IfNotPresent",
+                    "Never"
+                  ]
                 }
               }
             }
@@ -101,16 +114,32 @@
             "image": {
               "type": "object",
               "additionalProperties": false,
+              "required": [
+                "repository",
+                "tag"
+              ],
               "properties": {
                 "repository": {
                   "type": "string"
                 },
                 "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pullPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "Always",
+                    "IfNotPresent",
+                    "Never"
+                  ]
                 }
               }
             }
           }
+        },
+        "resources": {
+          "type": "object"
         }
       }
     },
@@ -400,6 +429,9 @@
         },
         "name": {
           "type": "string"
+        },
+        "automountServiceAccountToken": {
+          "type": "boolean"
         }
       }
     },
