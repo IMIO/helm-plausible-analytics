@@ -60,14 +60,16 @@
         "integer",
         "string"
       ],
-      "pattern": "^(0|[1-9][0-9]*)?$"
+      "pattern": "^(0|[1-9][0-9]*)?$",
+      "minimum": 0
     },
     "clickhouseMaxBufferSizeBytes": {
       "type": [
         "integer",
         "string"
       ],
-      "pattern": "^(0|[1-9][0-9]*)?$"
+      "pattern": "^(0|[1-9][0-9]*)?$",
+      "minimum": 0
     },
     "waitForDatabases": {
       "type": "object",
@@ -189,7 +191,8 @@
                 "integer",
                 "string"
               ],
-              "pattern": "^(0|[1-9][0-9]*)?$"
+              "pattern": "^(0|[1-9][0-9]*)?$",
+              "minimum": 0
             },
             "auth": {
               "type": "boolean"
@@ -208,7 +211,8 @@
                 "integer",
                 "string"
               ],
-              "pattern": "^(0|[1-9][0-9]*)?$"
+              "pattern": "^(0|[1-9][0-9]*)?$",
+              "minimum": 0
             }
           }
         },
@@ -469,6 +473,26 @@
     "ingress": {
       "type": "object",
       "additionalProperties": false,
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "required": [
+          "hosts"
+        ],
+        "properties": {
+          "hosts": {
+            "minItems": 1
+          }
+        }
+      },
       "properties": {
         "enabled": {
           "type": "boolean"

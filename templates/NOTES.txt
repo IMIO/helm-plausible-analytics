@@ -1,5 +1,11 @@
 1. Get the application URL by running these commands:
-{{- if contains "NodePort" .Values.service.type }}
+{{- if .Values.ingress.enabled }}
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+{{- else if contains "NodePort" .Values.service.type }}
   export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "plausible-analytics.fullname" . }})
   export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
   echo http://$NODE_IP:$NODE_PORT
@@ -13,4 +19,30 @@
   export CONTAINER_PORT=$(kubectl get pod --namespace {{ .Release.Namespace }} $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
   echo "Visit http://127.0.0.1:8000 to use your application"
   kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8000:$CONTAINER_PORT
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+
+WARNING: The bundled PostgreSQL is for development and testing. Use an external database in production.
+{{- if not .Values.postgresql.persistence.enabled }}
+  Persistence is disabled: its data is lost whenever its pod is recreated.
+{{- end }}
+{{- end }}
+{{- if .Values.clickhouse.enabled }}
+
+WARNING: The bundled ClickHouse is for development and testing. Use an external database in production.
+{{- if not .Values.clickhouse.persistence.enabled }}
+  Persistence is disabled: its data is lost whenever its pod is recreated.
+{{- end }}
+{{- end }}
+{{- if eq (toString .Values.baseURL) "http://plausible-analytics.local" }}
+
+WARNING: baseURL is still http://plausible-analytics.local. Set it to the URL users reach Plausible at.
+{{- end }}
+{{- if gt (int .Values.replicaCount) 1 }}
+
+WARNING: replicaCount is {{ .Values.replicaCount }}. Plausible CE does not cluster: keep replicaCount at 1.
+{{- end }}
+{{- if eq (toString .Values.disableRegistration) "false" }}
+
+WARNING: disableRegistration is false: anyone who reaches Plausible can register.
 {{- end }}
