@@ -114,6 +114,7 @@ With `secret.create: false`, the secret named by `secret.existingSecret` must co
 
 Database creation and migrations (`db createdb` then `db migrate`) run in the `migrate` init container, with the same environment as Plausible and without probes, so a long ClickHouse migration is not interrupted.
 The Plausible container only starts once they are done.
+During an upgrade, the new pod runs the migrations while the old pod keeps serving; the new pod receives traffic once `/api/system/health/ready` passes.
 
 ### Bundled databases
 
@@ -177,8 +178,11 @@ Kubernetes cannot update the PostgreSQL StatefulSet in place (its selector and s
 
 If you enabled persistence, also delete the old volumes: their data is lost. To keep it, export it yourself before upgrading.
 
+The ClickHouse Service is now headless, and Kubernetes cannot change that in place either: delete it too.
+
 ```bash
 kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresql <release>-clickhouse-shard0
+kubectl -n <namespace> delete service --ignore-not-found <release>-clickhouse
 # Only if persistence was enabled:
 kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
 helm upgrade <release> imio/plausible-analytics --version 1.0.0-gamma -n <namespace> -f values.yaml
