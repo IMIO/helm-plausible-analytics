@@ -12,7 +12,15 @@ spec:
       {{- include "plausible-analytics.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- $annotations := deepCopy (.Values.podAnnotations | default dict) }}
+      {{- if .Values.waitForDatabases.enabled }}
+      {{- $_ := set $annotations "checksum/config" ((include (print $.Template.BasePath "/configmap.yaml") . | fromYaml).data | toJson | sha256sum) }}
+      {{- end }}
+      {{- /* Generated keys left out: a fresh render must not restart the pod (helm template, Argo CD) */}}
+      {{- with (include (print $.Template.BasePath "/secret.yaml") . | fromYaml).data }}
+      {{- $_ := set $annotations "checksum/secret" (dict "data" (omit . "SECRET_KEY_BASE" "TOTP_VAULT_KEY") "secretKeyBase" $.Values.secretKeyBase "totpVaultKey" $.Values.totpVaultKey | toJson | sha256sum) }}
+      {{- end }}
+      {{- with $annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

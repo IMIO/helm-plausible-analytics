@@ -20,9 +20,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/clickhouse/configmap.yaml") . | sha256sum }}
+        checksum/config: {{ (include (print $.Template.BasePath "/clickhouse/configmap.yaml") . | fromYaml).data | toJson | sha256sum }}
         # The image writes the user and its password at start only
-        checksum/secret: {{ include (print $.Template.BasePath "/clickhouse/secret.yaml") . | sha256sum }}
+        checksum/secret: {{ (include (print $.Template.BasePath "/clickhouse/secret.yaml") . | fromYaml).data | toJson | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
