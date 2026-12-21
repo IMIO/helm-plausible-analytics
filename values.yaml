@@ -31,17 +31,17 @@ clickhouseDatabaseURL: ""
 clickhouseFlushIntervalMS: ""  # CLICKHOUSE_FLUSH_INTERVAL_MS, Plausible default: 5000
 clickhouseMaxBufferSizeBytes: ""  # CLICKHOUSE_MAX_BUFFER_SIZE_BYTES, Plausible default: 100000
 
-### Check that postgres and clickhouse are accesible before starting plausible
-plausibleInitContainers:
+### Wait for PostgreSQL and ClickHouse before starting Plausible
+waitForDatabases:
   enabled: true
-  curl:  # waits for ClickHouse with curl on /ping, at the host and port of clickhouseDatabaseURL
-    image:
-      repository: curlimages/curl
-      tag: "8.15.0"
-  postgresql:
+  postgresql:  # pg_isready, at the host and port of databaseURL
     image:
       repository: postgres
       tag: "17.12-alpine"
+  clickhouse:  # curl on /ping, at the host and port of clickhouseDatabaseURL
+    image:
+      repository: curlimages/curl
+      tag: "8.15.0"
 
 ### Specifies if the helm chart should create a secret file or use an existingSecret
 secret:
@@ -75,7 +75,7 @@ mailer:
 ## Plausible use a free ip <-> country database to enrich analytics optionally
 ## you can provide a different database
 
-extra_geolocation:
+geolocation:
   enabled: false  # Enable/Disable
   maxmind:
     licenseKey: ""

@@ -130,23 +130,23 @@ main Plausible container: both load the same runtime configuration.
       name: {{ include "plausible-analytics.secretName" . }}
 {{- end }}
 {{- end }}
-{{- if .Values.extra_geolocation.enabled }}
+{{- if .Values.geolocation.enabled }}
 - name: MAXMIND_LICENSE_KEY
   valueFrom:
     secretKeyRef:
       key: MAXMIND_LICENSE_KEY
       name: {{ include "plausible-analytics.secretName" . }}
-{{- if .Values.extra_geolocation.maxmind.edition }}
+{{- if .Values.geolocation.maxmind.edition }}
 - name: MAXMIND_EDITION
-  value: {{ .Values.extra_geolocation.maxmind.edition | toString | quote }}
+  value: {{ .Values.geolocation.maxmind.edition | toString | quote }}
 {{- end }}
-{{- if .Values.extra_geolocation.geolite2CountryDB }}
+{{- if .Values.geolocation.geolite2CountryDB }}
 - name: GEOLITE2_COUNTRY_DB
-  value: {{ .Values.extra_geolocation.geolite2CountryDB | toString | quote }}
+  value: {{ .Values.geolocation.geolite2CountryDB | toString | quote }}
 {{- end }}
-{{- if .Values.extra_geolocation.geonamesSourceFile }}
+{{- if .Values.geolocation.geonamesSourceFile }}
 - name: GEONAMES_SOURCE_FILE
-  value: {{ .Values.extra_geolocation.geonamesSourceFile | toString | quote }}
+  value: {{ .Values.geolocation.geonamesSourceFile | toString | quote }}
 {{- end }}
 {{- end }}
 {{- if .Values.google.enabled }}
