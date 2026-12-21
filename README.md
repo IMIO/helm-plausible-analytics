@@ -86,6 +86,10 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `replicaCount` | Number of Plausible pods. Keep `1`: Plausible CE does not cluster | `1` |
 | `image.repository` | Plausible image | `ghcr.io/plausible/community-edition` |
 | `image.tag` | Image tag, defaults to the chart `appVersion` | `""` |
+| `ingress.enabled` | Create an Ingress | `false` |
+| `ingress.className` / `ingress.annotations` | Ingress class and annotations | `""` / `{}` |
+| `ingress.hosts` | Hosts and their paths: `- host: …` with `paths: [{path: /, pathType: Prefix}]` (helm-odoo format) | `plausible-analytics.local`, `/` |
+| `ingress.tls` | TLS secrets and their hosts | `[]` |
 | `extraEnv` | Extra environment variables | `[]` |
 | `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
 
@@ -134,6 +138,23 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 - `databaseURL` and `clickhouseDatabaseURL` are empty by default and built from the bundled databases, whatever the release name. Remove them from your values unless they point to an external database.
 - `disableRegistration` defaults to `invite_only` and is always sent. `false` used to be ignored (Plausible then applied `invite_only`): if you set `disableRegistration: false`, registration is now open to anyone.
 - The HPA and `autoscaling` are removed: Plausible CE runs as a single replica.
+- The Ingress uses the helm-odoo format: `ingress.hosts` is a list of `host` with their `paths` (`path`, `pathType`). `ingress.path` and `ingress.pathType` are removed:
+
+  ```yaml
+  # Before
+  ingress:
+    hosts: [plausible.example.com]
+    path: /
+    pathType: Prefix
+  # After
+  ingress:
+    hosts:
+      - host: plausible.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+  ```
+
 - `plausibleInitContainers` is renamed `waitForDatabases`, and its `curl` key `clickhouse`. `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
 
 #### Upgrading the bundled databases
