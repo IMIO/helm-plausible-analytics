@@ -108,6 +108,9 @@ follows postgresql.fullnameOverride and release names that contain "postgresql".
 {{- if $auth.existingSecret -}}
 {{- fail "databaseURL is required when postgresql.auth.existingSecret is set (or use secret.existingSecret)" -}}
 {{- end -}}
+{{- if not $auth.password -}}
+{{- fail "postgresql.auth.password is required to build databaseURL (or set databaseURL, or use secret.existingSecret)" -}}
+{{- end -}}
 {{- $host := include "postgres.fullname" (dict "Values" .Values.postgresql "Chart" (dict "Name" "postgresql") "Release" .Release) -}}
 {{- printf "postgres://%s:%s@%s:%v/%s" (include "plausible-analytics.urlUserinfo" $auth.username) (include "plausible-analytics.urlUserinfo" $auth.password) $host .Values.postgresql.service.port $auth.database -}}
 {{- else -}}

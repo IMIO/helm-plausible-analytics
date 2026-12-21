@@ -114,7 +114,7 @@ When `databaseURL` and `clickhouseDatabaseURL` are empty, they are built from th
 
 Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases. They are used as is and are required when the matching bundled database is disabled.
 
-For TLS to PostgreSQL, add `?sslmode=require` to `databaseURL`, or `?sslmode=verify-full&sslrootcert=<path>` to also check the server certificate (see `databaseCA`). Plausible v3 ignores `ssl=true`.
+For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the server certificate is verified. `?sslmode=require` (or `?ssl=true`) in `databaseURL` encrypts the connection without verifying the certificate.
 
 ## Upgrading
 
