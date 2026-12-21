@@ -68,8 +68,10 @@ Define the name of the secret to use
 {{- define "plausible-analytics.secretName" -}}
 {{- if .Values.secret.existingSecret -}}
 {{- .Values.secret.existingSecret -}}
-{{- else -}}
+{{- else if .Values.secret.create -}}
 {{- template "plausible-analytics.fullname" . -}}
+{{- else -}}
+{{- fail "secret.existingSecret is required when secret.create is false" -}}
 {{- end -}}
 {{- end -}}
 
