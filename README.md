@@ -65,17 +65,17 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `totpVaultKey` | `TOTP_VAULT_KEY`, Base64 encoded 32 bytes (`openssl rand -base64 32`). When empty, the key already in the secret is kept, otherwise Plausible derives it from `SECRET_KEY_BASE` | `""` |
 | `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `false` |
 | `logFailedLoginAttempts` | `LOG_FAILED_LOGIN_ATTEMPTS` | `false` |
-| `databaseURL` | PostgreSQL connection string (`DATABASE_URL`) | bundled PostgreSQL |
+| `databaseURL` | PostgreSQL connection string (`DATABASE_URL`). Empty: built from the bundled PostgreSQL | `""` |
 | `databaseCA` | CA certificate (PEM) for the PostgreSQL connection (`DATABASE_CACERTFILE`) | `null` |
-| `clickhouseDatabaseURL` | ClickHouse connection string (`CLICKHOUSE_DATABASE_URL`) | bundled ClickHouse |
+| `clickhouseDatabaseURL` | ClickHouse connection string (`CLICKHOUSE_DATABASE_URL`). Empty: built from the bundled ClickHouse | `""` |
 | `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
 | `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
 | `plausibleInitContainers.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
 | `postgresql.enabled` | Install the bundled PostgreSQL (development and testing) | `true` |
-| `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database, must match `databaseURL` | `postgres` / `postgres` / `plausible_db` |
+| `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database | `postgres` / `postgres` / `plausible_db` |
 | `postgresql.persistence.enabled` | Keep the bundled PostgreSQL data in a PVC | `false` |
 | `clickhouse.enabled` | Install the bundled ClickHouse (development and testing) | `true` |
-| `clickhouse.auth.username` / `.password` / `.database` | Bundled ClickHouse user and database, must match `clickhouseDatabaseURL` | `clickhouse` / `password` / `plausible_events_db` |
+| `clickhouse.auth.username` / `.password` / `.database` | Bundled ClickHouse user and database | `clickhouse` / `password` / `plausible_events_db` |
 | `clickhouse.image.tag` | Bundled ClickHouse version | `24.12.6.70-alpine` |
 | `clickhouse.persistence.enabled` | Keep the bundled ClickHouse data in a PVC (`clickhouse.persistence.size`, `clickhouse.persistence.storageClass`) | `false` |
 | `secret.create` | Create the secret from the values above | `true` |
@@ -108,11 +108,13 @@ The Plausible container only starts once they are done.
 
 The bundled PostgreSQL and ClickHouse keep no data by default (`postgresql.persistence.enabled` and `clickhouse.persistence.enabled` are `false`): their data is lost when their pods are recreated.
 
-`databaseURL` and `clickhouseDatabaseURL` are not derived from the bundled databases. Their defaults match the release name `plausible-analytics` and the default credentials: with another release name or other credentials, update them (hosts `<release>-postgresql:5432` and `<release>-clickhouse:8123`).
+When `databaseURL` and `clickhouseDatabaseURL` are empty, they are built from the bundled databases: hosts `<release>-postgresql:5432` and `<release>-clickhouse:8123`, user, password and database from `postgresql.auth.*` and `clickhouse.auth.*`. If the PostgreSQL password comes from `postgresql.auth.existingSecret`, set `databaseURL` or use an existing secret.
 
 ### External databases
 
-Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases.
+Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases. They are used as is and are required when the matching bundled database is disabled.
+
+For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the server certificate is verified. `?sslmode=require` (or `?ssl=true`) in `databaseURL` encrypts the connection without verifying the certificate.
 
 ## Upgrading
 
@@ -128,6 +130,7 @@ Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `dat
 - The bundled databases no longer come from Bitnami, whose images stopped receiving updates ([#33](https://github.com/IMIO/helm-plausible-analytics/issues/33)). PostgreSQL comes from the CloudPirates `postgres` chart (official image, PostgreSQL 17) and ClickHouse runs from the official image in this chart. The resource names (`<release>-postgresql`, `<release>-clickhouse`) and the `postgresql.auth.*` / `clickhouse.auth.*` keys are unchanged.
 - With the bundled databases, the upgrade needs manual steps, see below.
 - The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
+- `databaseURL` and `clickhouseDatabaseURL` are empty by default and built from the bundled databases, whatever the release name. Remove them from your values unless they point to an external database.
 - `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
 
 #### Upgrading the bundled databases
@@ -142,7 +145,7 @@ If you enabled persistence, also delete the old volumes: their data is lost. To 
 kubectl -n <namespace> delete statefulset --ignore-not-found <release>-postgresql <release>-clickhouse-shard0
 # Only if persistence was enabled:
 kubectl -n <namespace> delete pvc --ignore-not-found data-<release>-postgresql-0 data-<release>-clickhouse-shard0-0
-helm upgrade <release> imio/plausible-analytics --version 1.0.0-beta -n <namespace> -f values.yaml
+helm upgrade <release> imio/plausible-analytics --version 1.0.0-gamma -n <namespace> -f values.yaml
 ```
 
 If the release name contains `postgresql`, the old PostgreSQL StatefulSet and volume are named `<release>` and `data-<release>-0`.

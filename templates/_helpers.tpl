@@ -68,8 +68,10 @@ Define the name of the secret to use
 {{- define "plausible-analytics.secretName" -}}
 {{- if .Values.secret.existingSecret -}}
 {{- .Values.secret.existingSecret -}}
-{{- else -}}
+{{- else if .Values.secret.create -}}
 {{- template "plausible-analytics.fullname" . -}}
+{{- else -}}
+{{- fail "secret.existingSecret is required when secret.create is false" -}}
 {{- end -}}
 {{- end -}}
 
@@ -92,6 +94,50 @@ helm.sh/chart: {{ include "plausible-analytics.chart" . }}
 app.kubernetes.io/part-of: {{ include "plausible-analytics.name" . }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
+
+{{/*
+DATABASE_URL: databaseURL when set, else built from the bundled PostgreSQL.
+The host comes from the subchart's own naming helper, called with its context, so it
+follows postgresql.fullnameOverride and release names that contain "postgresql".
+*/}}
+{{- define "plausible-analytics.databaseURL" -}}
+{{- if .Values.databaseURL -}}
+{{- .Values.databaseURL -}}
+{{- else if .Values.postgresql.enabled -}}
+{{- $auth := .Values.postgresql.auth -}}
+{{- if $auth.existingSecret -}}
+{{- fail "databaseURL is required when postgresql.auth.existingSecret is set (or use secret.existingSecret)" -}}
+{{- end -}}
+{{- if not $auth.password -}}
+{{- fail "postgresql.auth.password is required to build databaseURL (or set databaseURL, or use secret.existingSecret)" -}}
+{{- end -}}
+{{- $host := include "postgres.fullname" (dict "Values" .Values.postgresql "Chart" (dict "Name" "postgresql") "Release" .Release) -}}
+{{- printf "postgres://%s:%s@%s:%v/%s" (include "plausible-analytics.urlUserinfo" $auth.username) (include "plausible-analytics.urlUserinfo" $auth.password) $host .Values.postgresql.service.port $auth.database -}}
+{{- else -}}
+{{- fail "databaseURL is required when postgresql.enabled is false" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+CLICKHOUSE_DATABASE_URL: clickhouseDatabaseURL when set, else built from the bundled ClickHouse.
+*/}}
+{{- define "plausible-analytics.clickhouseDatabaseURL" -}}
+{{- if .Values.clickhouseDatabaseURL -}}
+{{- .Values.clickhouseDatabaseURL -}}
+{{- else if .Values.clickhouse.enabled -}}
+{{- $auth := .Values.clickhouse.auth -}}
+{{- printf "http://%s:%s@%s:8123/%s" (include "plausible-analytics.urlUserinfo" $auth.username) (include "plausible-analytics.urlUserinfo" $auth.password) (include "plausible-analytics.clickhouse.fullname" .) $auth.database -}}
+{{- else -}}
+{{- fail "clickhouseDatabaseURL is required when clickhouse.enabled is false" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Percent-encode a URL user or password: a space becomes %20, not "+".
+*/}}
+{{- define "plausible-analytics.urlUserinfo" -}}
+{{- . | toString | urlquery | replace "+" "%20" -}}
+{{- end -}}
 
 {{/*
 Plausible image, defaults to the chart appVersion
