@@ -13,7 +13,7 @@ listenIP: 0.0.0.0
 httpPort: 8000  # Port Plausible listens on (HTTP_PORT), also used as the container port
 secretKeyBase: ""  # Generated on install and kept on upgrade if left empty. Set it when rendering without cluster access (helm template, Argo CD)
 totpVaultKey: ""  # Optional, Base64 encoded 32 bytes (openssl rand -base64 32). If left empty, the key already in the secret is kept, else Plausible derives it from secretKeyBase
-disableRegistration: false  # Restricts registration of new users.
+disableRegistration: invite_only  # DISABLE_REGISTRATION: true, false or invite_only (Plausible's default)
 logFailedLoginAttempts: false  # Controls whether to log warnings about failed login attempts.
 
 ## Databases
@@ -22,7 +22,8 @@ logFailedLoginAttempts: false  # Controls whether to log warnings about failed l
 ### The URL to the Postgres Database Connection String see -> https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING
 ### Empty: built from the bundled PostgreSQL (postgresql.auth). Set it for an external database, it is used as is.
 databaseURL: ""
-### CA certificate for the database connection in PEM format. If not provided, the database connection will not use SSL.
+### CA certificate (PEM) for TLS to PostgreSQL: Plausible verifies the server certificate.
+### Without it, TLS is used only if databaseURL asks for it (?sslmode=require or ?ssl=true), without verification.
 databaseCA: null
 
 ### The URL Connection String to clickhouse DB see -> https://clickhouse.tech/docs/en/interfaces/http/
@@ -31,17 +32,17 @@ clickhouseDatabaseURL: ""
 clickhouseFlushIntervalMS: ""  # CLICKHOUSE_FLUSH_INTERVAL_MS, Plausible default: 5000
 clickhouseMaxBufferSizeBytes: ""  # CLICKHOUSE_MAX_BUFFER_SIZE_BYTES, Plausible default: 100000
 
-### Check that postgres and clickhouse are accesible before starting plausible
-plausibleInitContainers:
+### Wait for PostgreSQL and ClickHouse before starting Plausible
+waitForDatabases:
   enabled: true
-  curl:  # waits for ClickHouse with curl on /ping, at the host and port of clickhouseDatabaseURL
-    image:
-      repository: curlimages/curl
-      tag: "8.15.0"
-  postgresql:
+  postgresql:  # pg_isready, at the host and port of databaseURL
     image:
       repository: postgres
       tag: "17.12-alpine"
+  clickhouse:  # curl on /ping, at the host and port of clickhouseDatabaseURL
+    image:
+      repository: curlimages/curl
+      tag: "8.15.0"
 
 ### Specifies if the helm chart should create a secret file or use an existingSecret
 secret:
@@ -75,7 +76,7 @@ mailer:
 ## Plausible use a free ip <-> country database to enrich analytics optionally
 ## you can provide a different database
 
-extra_geolocation:
+geolocation:
   enabled: false  # Enable/Disable
   maxmind:
     licenseKey: ""
@@ -91,7 +92,7 @@ google:
   clientID:  # The Client ID from the Google API Console for your Plausible Analytics project
   clientSecret:  # The Client Secret from the Google API Console for your Plausible Analytics project
 
-labels: {}  # Extra Labels to apply on your k8s deployment
+labels: {}  # Extra labels on every resource and pod of this chart. The bundled PostgreSQL takes postgresql.commonLabels
 
 # ------------------------------------------------------------------------------
 # Postgresql:
@@ -140,6 +141,7 @@ clickhouse:
 
 ## Kubernetes ressources
 
+# Keep one replica: Plausible CE does not cluster, and each pod runs the migrations at start
 replicaCount: 1
 
 image:
@@ -181,16 +183,17 @@ service:
 ingress:
   enabled: false
   className: ""
-  pathType: Prefix
   annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-  hosts: []
-  path: /
+    # cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - host: plausible-analytics.local
+      paths:
+        - path: /
+          pathType: Prefix
   tls: []
-  #  - secretName: chart-example-tls
+  #  - secretName: plausible-tls
   #    hosts:
-  #      - chart-example.local
+  #      - plausible-analytics.local
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
@@ -215,13 +218,6 @@ readinessProbe:
     path: /
     port: http
   initialDelaySeconds: 30
-
-autoscaling:
-  enabled: false
-  minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
 
 nodeSelector: {}
 

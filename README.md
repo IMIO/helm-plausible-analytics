@@ -63,14 +63,14 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `httpPort` | Port Plausible listens on (`HTTP_PORT`), also used as the container port | `8000` |
 | `secretKeyBase` | `SECRET_KEY_BASE`. When empty, generated on install and kept on upgrade (see below) | `""` |
 | `totpVaultKey` | `TOTP_VAULT_KEY`, Base64 encoded 32 bytes (`openssl rand -base64 32`). When empty, the key already in the secret is kept, otherwise Plausible derives it from `SECRET_KEY_BASE` | `""` |
-| `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `false` |
+| `disableRegistration` | `DISABLE_REGISTRATION` (`true`, `false` or `invite_only`) | `invite_only` |
 | `logFailedLoginAttempts` | `LOG_FAILED_LOGIN_ATTEMPTS` | `false` |
 | `databaseURL` | PostgreSQL connection string (`DATABASE_URL`). Empty: built from the bundled PostgreSQL | `""` |
 | `databaseCA` | CA certificate (PEM) for the PostgreSQL connection (`DATABASE_CACERTFILE`) | `null` |
 | `clickhouseDatabaseURL` | ClickHouse connection string (`CLICKHOUSE_DATABASE_URL`). Empty: built from the bundled ClickHouse | `""` |
 | `clickhouseFlushIntervalMS` | `CLICKHOUSE_FLUSH_INTERVAL_MS`, Plausible default when empty | `""` |
 | `clickhouseMaxBufferSizeBytes` | `CLICKHOUSE_MAX_BUFFER_SIZE_BYTES`, Plausible default when empty | `""` |
-| `plausibleInitContainers.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
+| `waitForDatabases.enabled` | Wait for PostgreSQL (`pg_isready`) and ClickHouse (`curl` on `/ping`) before starting | `true` |
 | `postgresql.enabled` | Install the bundled PostgreSQL (development and testing) | `true` |
 | `postgresql.auth.username` / `.password` / `.database` | Bundled PostgreSQL superuser and database | `postgres` / `postgres` / `plausible_db` |
 | `postgresql.persistence.enabled` | Keep the bundled PostgreSQL data in a PVC | `false` |
@@ -83,8 +83,14 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `mailer.enabled` | Send transactional emails | `false` |
 | `mailer.adapter` | `Bamboo.Mua`, `Bamboo.SMTPAdapter`, `Bamboo.PostmarkAdapter`, `Bamboo.MailgunAdapter`, `Bamboo.MandrillAdapter` or `Bamboo.SendGridAdapter` | `""` |
 | `mailer.smtp.*` | SMTP settings (`SMTP_*`), used by `Bamboo.Mua` and `Bamboo.SMTPAdapter` | |
+| `replicaCount` | Number of Plausible pods. Keep `1`: Plausible CE does not cluster | `1` |
 | `image.repository` | Plausible image | `ghcr.io/plausible/community-edition` |
 | `image.tag` | Image tag, defaults to the chart `appVersion` | `""` |
+| `ingress.enabled` | Create an Ingress | `false` |
+| `ingress.className` / `ingress.annotations` | Ingress class and annotations | `""` / `{}` |
+| `ingress.hosts` | Hosts and their paths: `- host: …` with `paths: [{path: /, pathType: Prefix}]` (helm-odoo format) | `plausible-analytics.local`, `/` |
+| `ingress.tls` | TLS secrets and their hosts | `[]` |
+| `labels` | Extra labels on every resource and pod of the chart. For the bundled PostgreSQL, use `postgresql.commonLabels` | `{}` |
 | `extraEnv` | Extra environment variables | `[]` |
 | `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
 
@@ -120,18 +126,41 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 
 ### To 1.0.0
 
+- Values are checked against `values.schema.json`: an unknown key fails the install with its name. Remove the keys renamed or removed below. Keys under `postgresql` are checked by the subchart, which accepts unknown keys: remove `postgresql.primary` and the other Bitnami keys yourself.
+- Do not upgrade with `--reuse-values`: Helm then keeps the previous chart's defaults, and the schema refuses their removed keys (`autoscaling`, `extra_geolocation`, …) even if you never set them. Pass your values file instead, or use `--reset-then-reuse-values` (Helm 3.14 and later).
 - The default image is `ghcr.io/plausible/community-edition` (the `plausible/analytics` image on Docker Hub stops at v2.0.0) and `image.tag` is empty: the deployed version follows the chart `appVersion` (v3.2.2). Remove any `image.tag` or `image.repository` override, and read the [Plausible release notes](https://github.com/plausible/analytics/releases) for the versions you skip.
 - Migrations moved from the Plausible container command to the `migrate` init container.
 - `totpVaultKey` no longer has a default value. With `helm upgrade`, the `TOTP_VAULT_KEY` already stored in the chart's secret is kept. When rendering without cluster access (`helm template`, Argo CD), set `totpVaultKey` to the key used so far if users enabled two-factor authentication, otherwise their 2FA secrets can no longer be decrypted.
 - `clickhouseMaxBufferSize` is renamed `clickhouseMaxBufferSizeBytes` (`CLICKHOUSE_MAX_BUFFER_SIZE` is deprecated by Plausible). It was not applied before, nor was `clickhouseFlushIntervalMS`.
 - `listenIP` is now applied, it was read from a misspelled key.
 - `mailer.smtp.*` is now applied with `Bamboo.SMTPAdapter`, not only with `Bamboo.Mua`.
-- `extra_geolocation.geonamesSourceFile` is now applied on its own, it used to depend on `extra_geolocation.geolite2CountryDB`.
+- `extra_geolocation` is renamed `geolocation`. `geolocation.geonamesSourceFile` is now applied on its own, it used to depend on `geolocation.geolite2CountryDB`.
 - The bundled databases no longer come from Bitnami, whose images stopped receiving updates ([#33](https://github.com/IMIO/helm-plausible-analytics/issues/33)). PostgreSQL comes from the CloudPirates `postgres` chart (official image, PostgreSQL 17) and ClickHouse runs from the official image in this chart. The resource names (`<release>-postgresql`, `<release>-clickhouse`) and the `postgresql.auth.*` / `clickhouse.auth.*` keys are unchanged.
 - With the bundled databases, the upgrade needs manual steps, see below.
 - The Bitnami-only keys under `postgresql` and `clickhouse` are removed (`global`, `image.repository`, `port`, `replication`, `metrics`, `primary`, `volumePermissions`, `initdbScripts`, `initContainers`, `shards`, `replicaCount`, `zookeeper`). PostgreSQL persistence is now `postgresql.persistence.enabled` (was `postgresql.primary.persistence.enabled`).
+- `secret.create: false` without `secret.existingSecret` now fails at render time. When `secret.existingSecret` is set, the chart no longer renders its own Secret, whatever `secret.create`.
 - `databaseURL` and `clickhouseDatabaseURL` are empty by default and built from the bundled databases, whatever the release name. Remove them from your values unless they point to an external database.
-- `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
+- `disableRegistration` defaults to `invite_only` and is always sent. `false` used to be ignored (Plausible then applied `invite_only`): if you set `disableRegistration: false`, registration is now open to anyone.
+- The HPA and `autoscaling` are removed: Plausible CE runs as a single replica.
+- The Ingress uses the helm-odoo format: `ingress.hosts` is a list of `host` with their `paths` (`path`, `pathType`). `ingress.path` and `ingress.pathType` are removed:
+
+  ```yaml
+  # Before
+  ingress:
+    hosts: [plausible.example.com]
+    path: /
+    pathType: Prefix
+  # After
+  ingress:
+    hosts:
+      - host: plausible.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+  ```
+
+- `labels` now applies to every resource and pod of the chart, it used to reach the Ingress only. For the bundled PostgreSQL, use `postgresql.commonLabels`.
+- `plausibleInitContainers` is renamed `waitForDatabases`, and its `curl` key `clickhouse`. `plausibleInitContainers.clickhouse` and `plausibleInitContainers.curl.enabled` are removed: ClickHouse readiness is checked with `curl` on `/ping`, at the host and port of `clickhouseDatabaseURL`.
 
 #### Upgrading the bundled databases
 

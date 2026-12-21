@@ -16,6 +16,9 @@ spec:
     metadata:
       labels:
         {{- include "plausible-analytics.clickhouse.selectorLabels" . | nindent 8 }}
+        {{- with .Values.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/clickhouse/configmap.yaml") . | sha256sum }}
         # The image writes the user and its password at start only

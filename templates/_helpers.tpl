@@ -31,7 +31,7 @@ Create chart name and version as used by the chart label.
 {{- end }}
 
 {{/*
-Common labels
+Common labels, then the user's labels
 */}}
 {{- define "plausible-analytics.labels" -}}
 helm.sh/chart: {{ include "plausible-analytics.chart" . }}
@@ -40,6 +40,9 @@ helm.sh/chart: {{ include "plausible-analytics.chart" . }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- with .Values.labels }}
+{{ toYaml . }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -93,6 +96,9 @@ helm.sh/chart: {{ include "plausible-analytics.chart" . }}
 {{ include "plausible-analytics.clickhouse.selectorLabels" . }}
 app.kubernetes.io/part-of: {{ include "plausible-analytics.name" . }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- with .Values.labels }}
+{{ toYaml . }}
+{{- end }}
 {{- end }}
 
 {{/*

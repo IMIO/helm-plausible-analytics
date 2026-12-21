@@ -25,7 +25,7 @@ main Plausible container: both load the same runtime configuration.
       key: TOTP_VAULT_KEY
       name: {{ include "plausible-analytics.secretName" . }}
       optional: true
-{{- if .Values.disableRegistration }}
+{{- if not (kindIs "invalid" .Values.disableRegistration) }}{{/* null: Plausible's own default */}}
 - name: DISABLE_REGISTRATION
   value: {{ .Values.disableRegistration | toString | quote }}
 {{- end }}
@@ -49,11 +49,11 @@ main Plausible container: both load the same runtime configuration.
       name: {{ include "plausible-analytics.secretName" . }}
 {{- if .Values.clickhouseFlushIntervalMS }}
 - name: CLICKHOUSE_FLUSH_INTERVAL_MS
-  value: {{ .Values.clickhouseFlushIntervalMS | toString | quote }}
+  value: {{ .Values.clickhouseFlushIntervalMS | int64 | toString | quote }}
 {{- end }}
 {{- if .Values.clickhouseMaxBufferSizeBytes }}
 - name: CLICKHOUSE_MAX_BUFFER_SIZE_BYTES
-  value: {{ .Values.clickhouseMaxBufferSizeBytes | toString | quote }}
+  value: {{ .Values.clickhouseMaxBufferSizeBytes | int64 | toString | quote }}
 {{- end }}
 {{- if .Values.mailer.enabled }}
 {{- if .Values.mailer.email }}
@@ -130,23 +130,23 @@ main Plausible container: both load the same runtime configuration.
       name: {{ include "plausible-analytics.secretName" . }}
 {{- end }}
 {{- end }}
-{{- if .Values.extra_geolocation.enabled }}
+{{- if .Values.geolocation.enabled }}
 - name: MAXMIND_LICENSE_KEY
   valueFrom:
     secretKeyRef:
       key: MAXMIND_LICENSE_KEY
       name: {{ include "plausible-analytics.secretName" . }}
-{{- if .Values.extra_geolocation.maxmind.edition }}
+{{- if .Values.geolocation.maxmind.edition }}
 - name: MAXMIND_EDITION
-  value: {{ .Values.extra_geolocation.maxmind.edition | toString | quote }}
+  value: {{ .Values.geolocation.maxmind.edition | toString | quote }}
 {{- end }}
-{{- if .Values.extra_geolocation.geolite2CountryDB }}
+{{- if .Values.geolocation.geolite2CountryDB }}
 - name: GEOLITE2_COUNTRY_DB
-  value: {{ .Values.extra_geolocation.geolite2CountryDB | toString | quote }}
+  value: {{ .Values.geolocation.geolite2CountryDB | toString | quote }}
 {{- end }}
-{{- if .Values.extra_geolocation.geonamesSourceFile }}
+{{- if .Values.geolocation.geonamesSourceFile }}
 - name: GEONAMES_SOURCE_FILE
-  value: {{ .Values.extra_geolocation.geonamesSourceFile | toString | quote }}
+  value: {{ .Values.geolocation.geonamesSourceFile | toString | quote }}
 {{- end }}
 {{- end }}
 {{- if .Values.google.enabled }}

@@ -6,9 +6,7 @@ metadata:
   labels:
     {{- include "plausible-analytics.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
-  {{- end }}
   selector:
     matchLabels:
       {{- include "plausible-analytics.selectorLabels" . | nindent 6 }}
@@ -20,6 +18,9 @@ spec:
       {{- end }}
       labels:
         {{- include "plausible-analytics.selectorLabels" . | nindent 8 }}
+        {{- with .Values.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -29,7 +30,7 @@ spec:
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       volumes:
-        {{- if .Values.plausibleInitContainers.enabled }}
+        {{- if .Values.waitForDatabases.enabled }}
         - name: scripts-volume
           configMap:
             name: {{ include "plausible-analytics.fullname" . }}
@@ -46,9 +47,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       initContainers:
-        {{- if .Values.plausibleInitContainers.enabled }}
+        {{- if .Values.waitForDatabases.enabled }}
         - name: wait-for-postgres
-          image: "{{ .Values.plausibleInitContainers.postgresql.image.repository }}:{{ .Values.plausibleInitContainers.postgresql.image.tag | default "latest" }}"
+          image: "{{ .Values.waitForDatabases.postgresql.image.repository }}:{{ .Values.waitForDatabases.postgresql.image.tag | default "latest" }}"
           command: ['sh', '/scripts/wait-for-postgres.sh']
           env:
             - name: DATABASE_URL
@@ -65,7 +66,7 @@ spec:
               readOnly: true
             {{- end }}
         - name: wait-for-clickhouse
-          image: "{{ .Values.plausibleInitContainers.curl.image.repository }}:{{ .Values.plausibleInitContainers.curl.image.tag | default "latest" }}"
+          image: "{{ .Values.waitForDatabases.clickhouse.image.repository }}:{{ .Values.waitForDatabases.clickhouse.image.tag | default "latest" }}"
           command: ['sh', '/scripts/wait-for-clickhouse.sh']
           env:
             - name: CLICKHOUSE_DATABASE_URL
