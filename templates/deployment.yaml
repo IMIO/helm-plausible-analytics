@@ -18,6 +18,9 @@ spec:
       {{- end }}
       labels:
         {{- include "plausible-analytics.selectorLabels" . | nindent 8 }}
+        {{- with .Values.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
