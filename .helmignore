@@ -34,4 +34,5 @@ docs/
 .claude/
 CLAUDE.md
 test/
+ci/
 .pre-commit-config.yaml

@@ -104,6 +104,15 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `serviceAccount.automountServiceAccountToken` | Mount the service account token in the Plausible pod | `false` |
 | `extraEnv` | Extra environment variables | `[]` |
 | `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
+| `provisioning.enabled` | Create the listed sites and their shared links after each install and upgrade (see [Site provisioning](#site-provisioning)) | `false` |
+| `provisioning.dryRun` | Log what the Job would create, change nothing | `false` |
+| `provisioning.owner` | E-mail of an existing Plausible user, required when enabled. New sites go into the team it owns | `""` |
+| `provisioning.timezone` | Timezone of a created site, unless the site sets its own | `Europe/Brussels` |
+| `provisioning.sharedLinkName` | Name of each site's shared link, `{domain}` is replaced by the site's domain | `Statistics {domain}` |
+| `provisioning.secretName` | Secret the Job writes the tokens to, one key per site | `<fullname>-shared-links` |
+| `provisioning.sites` | Sites to provision: `- domain: example.org`, optional `timezone` | `[]` |
+| `provisioning.image` | kubectl image that applies the Secret | `registry.k8s.io/kubectl:v1.37.4` |
+| `provisioning.resources` | Resources of both containers of the Job | `{}` |
 
 ### Generated keys
 
@@ -133,6 +142,37 @@ When `databaseURL` and `clickhouseDatabaseURL` are empty, they are built from th
 Set `postgresql.enabled: false` and `clickhouse.enabled: false`, then point `databaseURL` and `clickhouseDatabaseURL` (or the existing secret) to your databases. They are used as is and are required when the matching bundled database is disabled.
 
 For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the server certificate is verified. `?sslmode=require` (or `?ssl=true`) in `databaseURL` encrypts the connection without verifying the certificate.
+
+### Site provisioning
+
+With `provisioning.enabled: true`, the chart creates sites and shared links from the values, using Plausible CE's own functions:
+
+```yaml
+provisioning:
+  enabled: true
+  owner: stats@example.org
+  sites:
+    - domain: example.org
+    - domain: example.org/blog
+      timezone: Europe/Paris
+```
+
+After each install and upgrade (a Helm `post-install,post-upgrade` hook, run as PostSync by Argo CD), the `<release>-plausible-analytics-provisioning` Job:
+
+1. creates each listed site that Plausible does not have, with `provisioning.timezone` unless the site sets its own;
+2. makes sure each site has a shared link named `provisioning.sharedLinkName` (`Statistics <domain>` by default): an existing link with that name is reused, a missing one is created;
+3. writes the links' tokens (the `auth` of the share URL) to the Secret `provisioning.secretName`, one key per site: the domain with `.` replaced by `-` and `/` by `_` (`example.org/blog` → `example-org_blog`).
+
+Nothing is ever deleted or updated: an existing site keeps its settings. Sites that Plausible has and the list lacks are only reported in the logs.
+
+- **Owner**: `provisioning.owner` must be an existing Plausible user, or the Job fails. On a new instance, install with provisioning off, create the owner in Plausible, then enable provisioning. New sites go into the team it owns (created on its first site if it has none); the Job fails if it owns several teams. Listed sites that already exist in another team are used as they are.
+- **Domains**: write them as Plausible stores them: lowercase, no `https://`, no leading `www.`, no trailing `/`. Otherwise, and for duplicates or two domains with the same key, rendering fails.
+- **The Secret** is written by the Job only (server-side apply, field manager `plausible-provisioning`), not by Helm or Argo CD: it is kept by `helm uninstall`, and it carries no `app.kubernetes.io/instance` label so that Argo CD never prunes it. Each run rewrites it from the list: a site removed from the list loses its key, its site and link stay in Plausible.
+- **Failures**: if a site cannot be created (Plausible refuses its domain or timezone, or the domain was renamed in Plausible), the Job fails before changing anything. A failing run never writes the Secret, which keeps its previous tokens. While Plausible has pending migrations, the Job fails and Kubernetes retries it: with Helm, use `--wait` with a `--timeout` long enough for the migrations, so that the Job starts once Plausible is ready (Argo CD runs PostSync hooks once the application is healthy). Any other error fails the Job at once, without retries (Kubernetes 1.26 and later). The Job stops after 15 minutes, for example when its image cannot be pulled.
+- **Dry run**: with `provisioning.dryRun: true`, the Job only logs what it would create, and applies the Secret as a server-side dry run.
+- **Logs**: `kubectl logs job/<release>-plausible-analytics-provisioning -c provision` (and `-c apply` for the Secret). The Job and its logs stay until the next install or upgrade.
+
+The Job runs the script in the Plausible image, then `kubectl` (`provisioning.image`) with its own service account, which may only create and patch that one Secret.
 
 ## Production checklist
 
@@ -238,3 +278,5 @@ Please read the official [Helm Contribution Guide](https://github.com/helm/chart
 ## License
 
 [Apache License 2.0](/LICENSE)
+
+`files/provisioning/provision.exs` is licensed under the [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html), like Plausible CE: it runs inside Plausible and calls its functions.

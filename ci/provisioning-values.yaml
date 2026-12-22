@@ -1,0 +1,25 @@
+# ct lint (CI) renders the chart with each file of ci/: this one with site provisioning on.
+databaseCA: |
+  -----BEGIN CERTIFICATE-----
+  ci-placeholder
+  -----END CERTIFICATE-----
+provisioning:
+  enabled: true
+  owner: stats@example.org
+  sites:
+    - domain: example.org
+    - domain: example.org/blog
+      timezone: Europe/Paris
+extraVolumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: plausible-data
+  - name: config
+    secret:
+      secretName: plausible-config
+extraVolumeMounts:
+  - name: data
+    mountPath: /var/lib/plausible
+  - name: config
+    mountPath: /run/secrets
+    readOnly: true

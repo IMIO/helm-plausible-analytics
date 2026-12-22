@@ -1,0 +1,2 @@
+# ct lint (CI) renders the chart with each file of ci/, and no longer with the defaults once there is
+# one: this file keeps a run with the chart's default values.

@@ -1,0 +1,13 @@
+{{- if (.Values.provisioning | default dict).enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- include "plausible-analytics.provisioning.config" . | nindent 4 }}
+  provision.exs: |
+    {{- .Files.Get "files/provisioning/provision.exs" | nindent 4 }}
+{{- end }}

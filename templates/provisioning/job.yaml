@@ -1,0 +1,129 @@
+{{- if (.Values.provisioning | default dict).enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+  annotations:
+    # PostSync and BeforeHookCreation in Argo CD: the last Job and its logs stay until the next run
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  # Stops a pod stuck in Pending (an image that cannot be pulled): Argo CD waits for its hooks without a limit.
+  # 15 minutes cover the retries while Plausible migrates (Kubernetes' backoff, about 11 minutes).
+  activeDeadlineSeconds: 900
+  # provision.exs exits with 2 on an error a retry cannot fix: fail the Job at once.
+  podFailurePolicy:
+    rules:
+      - action: FailJob
+        onExitCodes:
+          containerName: provision
+          operator: In
+          values: [2]
+  template:
+    metadata:
+      labels:
+        {{- include "plausible-analytics.provisioning.podLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      restartPolicy: Never
+      serviceAccountName: {{ include "plausible-analytics.provisioning.fullname" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- /* Plausible's PersistentVolumeClaims stay with its pod: a ReadWriteOnce claim on another node,
+      or a ReadWriteOncePod one, would leave the Job pending. The script does not use them. */}}
+      {{- $claims := list }}
+      {{- range .Values.extraVolumes }}
+      {{- if .persistentVolumeClaim }}
+      {{- $claims = append $claims .name }}
+      {{- end }}
+      {{- end }}
+      volumes:
+        - name: provisioning
+          configMap:
+            name: {{ include "plausible-analytics.provisioning.fullname" . }}
+        - name: work
+          emptyDir: {}
+        {{- if .Values.databaseCA }}
+        - name: database-ca
+          secret:
+            secretName: {{ include "plausible-analytics.secretName" . }}
+            items:
+              - key: DATABASE_CA
+                path: database-ca.pem
+        {{- end }}
+        {{- range .Values.extraVolumes }}
+        {{- if not (has .name $claims) }}
+        {{- toYaml (list .) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+      initContainers:
+        # Creates the missing sites and links in Plausible, then writes the Secret to /work/secret.json
+        - name: provision
+          image: {{ include "plausible-analytics.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command:
+            - /app/bin/plausible
+            - eval
+            - 'Code.eval_file("/provisioning/provision.exs")'
+          env:
+            {{- include "plausible-analytics.env" . | trim | nindent 12 }}
+            - name: PROVISIONING_CONFIG
+              value: /provisioning/config.json
+            - name: PROVISIONING_OUTPUT
+              value: /work/secret.json
+          volumeMounts:
+            {{- range include "plausible-analytics.volumeMounts" . | fromYamlArray }}
+            {{- if not (has .name $claims) }}
+            {{- toYaml (list .) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            - name: provisioning
+              mountPath: /provisioning
+              readOnly: true
+            - name: work
+              mountPath: /work
+          resources:
+            {{- toYaml .Values.provisioning.resources | nindent 12 }}
+      containers:
+        # Server-side apply: the keys it no longer sends (sites removed from the list) leave the Secret
+        - name: apply
+          image: "{{ .Values.provisioning.image.repository }}:{{ .Values.provisioning.image.tag }}"
+          imagePullPolicy: {{ .Values.provisioning.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - apply
+            - --server-side
+            - --field-manager=plausible-provisioning
+            - --force-conflicts
+            - --namespace={{ .Release.Namespace }}
+            - --cache-dir=/work/.kube/cache
+            - --filename=/work/secret.json
+            {{- if .Values.provisioning.dryRun }}
+            - --dry-run=server
+            {{- end }}
+          volumeMounts:
+            - name: work
+              mountPath: /work
+          resources:
+            {{- toYaml .Values.provisioning.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
