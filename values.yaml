@@ -253,3 +253,24 @@ extraVolumeMounts: []
 # - name: mounted_secret
 #   mountPath: "/etc/mounted_secret"
 #   readOnly: true
+
+## Site provisioning (see "Site provisioning" in the README)
+## After each install and upgrade (PostSync in Argo CD), a Job creates the listed sites that are
+## missing and a shared link on each, then writes the links' tokens to a Secret.
+provisioning:
+  enabled: false
+  dryRun: false  # Log what would be created, change nothing (server-side dry run for the Secret)
+  owner: ""  # E-mail of an existing Plausible user, required when enabled. New sites go into the team it owns
+  timezone: Europe/Brussels  # Timezone of a created site, unless the site sets its own
+  sharedLinkName: "Statistiques {domain}"  # Name of the shared link of each site, {domain} is replaced by the site's domain
+  secretName: ""  # Secret holding the tokens, default <fullname>-shared-links. One key per site: its domain, "." -> "-" and "/" -> "_"
+  # Domains as Plausible stores them: lowercase, no scheme, no leading "www.", no trailing "/"
+  sites: []
+  # - domain: example.org
+  # - domain: example.org/blog
+  #   timezone: Europe/Paris
+  image:  # kubectl, applies the Secret
+    repository: registry.k8s.io/kubectl
+    tag: "v1.37.4"  # within one minor version of Kubernetes 1.36 to 1.38
+    pullPolicy: IfNotPresent
+  resources: {}  # both containers of the Job

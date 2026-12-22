@@ -104,6 +104,15 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `serviceAccount.automountServiceAccountToken` | Mount the service account token in the Plausible pod | `false` |
 | `extraEnv` | Extra environment variables | `[]` |
 | `extraVolumes` / `extraVolumeMounts` | Extra volumes and their mounts | `[]` |
+| `provisioning.enabled` | Create the listed sites and their shared links after each install and upgrade (see [Site provisioning](#site-provisioning)) | `false` |
+| `provisioning.dryRun` | Log what the Job would create, change nothing | `false` |
+| `provisioning.owner` | E-mail of an existing Plausible user, required when enabled. New sites go into the team it owns | `""` |
+| `provisioning.timezone` | Timezone of a created site, unless the site sets its own | `Europe/Brussels` |
+| `provisioning.sharedLinkName` | Name of each site's shared link, `{domain}` is replaced by the site's domain | `Statistiques {domain}` |
+| `provisioning.secretName` | Secret the Job writes the tokens to, one key per site | `<fullname>-shared-links` |
+| `provisioning.sites` | Sites to provision: `- domain: example.org`, optional `timezone` | `[]` |
+| `provisioning.image` | kubectl image that applies the Secret | `registry.k8s.io/kubectl:v1.37.4` |
+| `provisioning.resources` | Resources of both containers of the Job | `{}` |
 
 ### Generated keys
 

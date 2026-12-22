@@ -1,0 +1,11 @@
+{{- if .Values.provisioning.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- include "plausible-analytics.provisioning.config" . | nindent 4 }}
+{{- end }}
