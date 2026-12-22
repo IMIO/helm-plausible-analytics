@@ -108,7 +108,7 @@ See the [values.yaml](values.yaml) file for all of them, and the [Plausible CE c
 | `provisioning.dryRun` | Log what the Job would create, change nothing | `false` |
 | `provisioning.owner` | E-mail of an existing Plausible user, required when enabled. New sites go into the team it owns | `""` |
 | `provisioning.timezone` | Timezone of a created site, unless the site sets its own | `Europe/Brussels` |
-| `provisioning.sharedLinkName` | Name of each site's shared link, `{domain}` is replaced by the site's domain | `Statistiques {domain}` |
+| `provisioning.sharedLinkName` | Name of each site's shared link, `{domain}` is replaced by the site's domain | `Statistics {domain}` |
 | `provisioning.secretName` | Secret the Job writes the tokens to, one key per site | `<fullname>-shared-links` |
 | `provisioning.sites` | Sites to provision: `- domain: example.org`, optional `timezone` | `[]` |
 | `provisioning.image` | kubectl image that applies the Secret | `registry.k8s.io/kubectl:v1.37.4` |
@@ -160,7 +160,7 @@ provisioning:
 After each install and upgrade (a Helm `post-install,post-upgrade` hook, run as PostSync by Argo CD), the `<release>-plausible-analytics-provisioning` Job:
 
 1. creates each listed site that Plausible does not have, with `provisioning.timezone` unless the site sets its own;
-2. makes sure each site has a shared link named `provisioning.sharedLinkName` (`Statistiques <domain>` by default): an existing link with that name is reused, a missing one is created;
+2. makes sure each site has a shared link named `provisioning.sharedLinkName` (`Statistics <domain>` by default): an existing link with that name is reused, a missing one is created;
 3. writes the links' tokens (the `auth` of the share URL) to the Secret `provisioning.secretName`, one key per site: the domain with `.` replaced by `-` and `/` by `_` (`example.org/blog` → `example-org_blog`).
 
 Nothing is ever deleted or updated: an existing site keeps its settings. Sites that Plausible has and the list lacks are only reported in the logs.

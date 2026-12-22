@@ -262,7 +262,7 @@ provisioning:
   dryRun: false  # Log what would be created, change nothing (server-side dry run for the Secret)
   owner: ""  # E-mail of an existing Plausible user, required when enabled. New sites go into the team it owns
   timezone: Europe/Brussels  # Timezone of a created site, unless the site sets its own
-  sharedLinkName: "Statistiques {domain}"  # Name of the shared link of each site, {domain} is replaced by the site's domain
+  sharedLinkName: "Statistics {domain}"  # Name of the shared link of each site, {domain} is replaced by the site's domain
   secretName: ""  # Secret holding the tokens, default <fullname>-shared-links. One key per site: its domain, "." -> "-" and "/" -> "_"
   # Domains as Plausible stores them: lowercase, no scheme, no leading "www.", no trailing "/"
   sites: []
