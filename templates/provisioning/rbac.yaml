@@ -1,0 +1,38 @@
+{{- if .Values.provisioning.enabled }}
+{{- /* The provisioning Job's own account: Plausible's keeps no token and no rights */}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+rules:
+  {{- /* Server-side apply creates the Secret with a PATCH on its name, so even create is limited to it */}}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ include "plausible-analytics.provisioning.secretName" . | quote }}]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+  labels:
+    {{- include "plausible-analytics.provisioning.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "plausible-analytics.provisioning.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "plausible-analytics.provisioning.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
