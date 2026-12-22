@@ -10,6 +10,17 @@ metadata:
     "helm.sh/hook": post-install,post-upgrade
     "helm.sh/hook-delete-policy": before-hook-creation
 spec:
+  # Stops a pod stuck in Pending (an image that cannot be pulled): Argo CD waits for its hooks without a limit.
+  # 15 minutes cover the retries while Plausible migrates (Kubernetes' backoff, about 11 minutes).
+  activeDeadlineSeconds: 900
+  # provision.exs exits with 2 on an error a retry cannot fix: fail the Job at once.
+  podFailurePolicy:
+    rules:
+      - action: FailJob
+        onExitCodes:
+          containerName: provision
+          operator: In
+          values: [2]
   template:
     metadata:
       labels:

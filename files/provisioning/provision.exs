@@ -17,6 +17,11 @@ defmodule PlausibleProvisioning do
   alias Plausible.Auth.User
   alias Plausible.Site.SharedLink
 
+  # Exit codes: Kubernetes retries the Job after a temporary failure; its podFailurePolicy fails it at
+  # once after a permanent one, that a retry cannot fix.
+  @temporary 1
+  @permanent 2
+
   def main do
     config = System.fetch_env!("PROVISIONING_CONFIG") |> File.read!() |> Jason.decode!()
     start_repo()
@@ -67,7 +72,8 @@ defmodule PlausibleProvisioning do
     if pending != [] do
       fail(
         "#{length(pending)} pending migrations (#{Enum.join(pending, ", ")}): " <>
-          "Plausible has not finished migrating, the Job retries"
+          "Plausible has not finished migrating, the Job retries",
+        @temporary
       )
     end
   end
@@ -267,9 +273,9 @@ defmodule PlausibleProvisioning do
 
   defp errors_text(reason), do: inspect(reason)
 
-  defp fail(message) do
+  defp fail(message, exit_code \\ @permanent) do
     IO.puts("provisioning failed: #{message}")
-    System.halt(1)
+    System.halt(exit_code)
   end
 end
 
