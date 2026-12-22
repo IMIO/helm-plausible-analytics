@@ -23,11 +23,12 @@ defmodule PlausibleProvisioning do
     {owner, team} = owner_and_team(config["owner"])
     sites = config["sites"]
     validate_new_sites(sites)
+    dry_run = config["dryRun"]
 
     context = %{
       owner: owner,
-      team: team,
-      dry_run: config["dryRun"],
+      team: team || create_team(owner, dry_run),
+      dry_run: dry_run,
       link_name: config["sharedLinkName"]
     }
 
@@ -70,7 +71,8 @@ defmodule PlausibleProvisioning do
   end
 
   # Sites.create/3 without a team would use the owner's personal team that is not set up yet,
-  # so the team is passed explicitly: the one the owner owns, created on a first site like the UI.
+  # so the team is passed explicitly: the one the owner owns, or nil when the owner owns none yet.
+  # That team is created by create_team/2 once the sites are validated, like the UI on a first site.
   defp owner_and_team(email) do
     owner =
       Repo.get_by(User, email: email) ||
@@ -82,7 +84,7 @@ defmodule PlausibleProvisioning do
           team
 
         {:error, :no_team} ->
-          create_team(owner)
+          nil
 
         {:error, :multiple_teams} ->
           fail("owner #{email} owns several teams: provisioning needs exactly one")
@@ -91,7 +93,12 @@ defmodule PlausibleProvisioning do
     {owner, team}
   end
 
-  defp create_team(owner) do
+  defp create_team(owner, true = _dry_run) do
+    IO.puts("owner #{owner.email}: team would be created")
+    nil
+  end
+
+  defp create_team(owner, false = _dry_run) do
     case Teams.get_or_create(owner) do
       {:ok, team} ->
         team
@@ -162,7 +169,7 @@ defmodule PlausibleProvisioning do
         end
 
       site ->
-        if site.team_id != context.team.id do
+        if is_nil(context.team) or site.team_id != context.team.id do
           IO.puts("#{domain}: site belongs to another team, used as is")
         end
 
