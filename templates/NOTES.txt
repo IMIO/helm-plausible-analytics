@@ -46,7 +46,7 @@ WARNING: replicaCount is {{ .Values.replicaCount }}. Plausible CE does not clust
 
 WARNING: disableRegistration is false: anyone who reaches Plausible can register.
 {{- end }}
-{{- if .Values.provisioning.enabled }}
+{{- if (.Values.provisioning | default dict).enabled }}
 
 Site provisioning: {{ len .Values.provisioning.sites }} site(s) for {{ .Values.provisioning.owner }}, tokens in the Secret {{ include "plausible-analytics.provisioning.secretName" . }} (written by the Job {{ include "plausible-analytics.provisioning.fullname" . }} after each install and upgrade).
 {{- if .Values.provisioning.dryRun }}
