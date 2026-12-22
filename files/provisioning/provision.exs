@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
 # Site provisioning for the plausible-analytics Helm chart (README, "Site provisioning").
 #
 # Run by the provisioning Job in the Plausible image:

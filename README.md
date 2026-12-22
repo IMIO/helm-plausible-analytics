@@ -278,3 +278,5 @@ Please read the official [Helm Contribution Guide](https://github.com/helm/chart
 ## License
 
 [Apache License 2.0](/LICENSE)
+
+`files/provisioning/provision.exs` is licensed under the [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html), like Plausible CE: it runs inside Plausible and calls its functions.
