@@ -8,7 +8,7 @@
 # creates the site if Plausible has none with this domain, then reuses or creates its shared link.
 # Writes the tokens Secret manifest to PROVISIONING_OUTPUT only when every site succeeded, so a failed
 # run leaves the Secret as it was. Never deletes nor updates a site or a link.
-# Targets Plausible CE v3.2.2 (no Sites API in CE).
+# Calls Plausible CE's own functions (Sites, Teams), as of v3.2.2.
 
 defmodule PlausibleProvisioning do
   import Ecto.Query

@@ -145,7 +145,7 @@ For TLS to PostgreSQL, set `databaseCA`: the connection is encrypted and the ser
 
 ### Site provisioning
 
-Plausible CE has no Sites API. With `provisioning.enabled: true`, the chart manages a list of sites from the values instead:
+With `provisioning.enabled: true`, the chart creates sites and shared links from the values, using Plausible CE's own functions:
 
 ```yaml
 provisioning:
